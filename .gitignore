@@ -1,0 +1,5 @@
+bin/
+obj/
+dist/
+*.h264
+*.apk
