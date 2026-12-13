@@ -9,8 +9,7 @@ nella tua rete.
 
 Se ti è utile e vuoi sostenere il progetto:
 
-<!-- Sostituire il link con la propria pagina: https://ko-fi.com/NOMEUTENTE -->
-[![Sostienimi su Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/)
+[![Sostienimi su Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/guze96)
 
 ## Cosa serve
 
