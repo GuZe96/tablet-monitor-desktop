@@ -50,16 +50,11 @@ You only do this once.
 This is the component that makes Windows believe it has one more screen.
 
 1. Open the Start menu, search for **PowerShell**, choose **Run as administrator**.
-2. Go to the folder where you put `install-driver.ps1`, for example:
+2. Paste this command and press Enter. It runs the `install-driver.ps1` file you saved in your Downloads folder
+   (if you saved it somewhere else, change the path between the quotes):
 
 ```powershell
-cd $HOME\Downloads
-```
-
-3. Run the script:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install-driver.ps1
+powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\install-driver.ps1"
 ```
 
 At the end you should see `INSTALLATION COMPLETE`. If you also see `RESTART REQUIRED`, restart the PC.
