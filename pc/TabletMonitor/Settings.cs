@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace TabletMonitor;
 
 /// <summary>
-/// %APPDATA%\TabletMonitor\settings.json. Width e Height vuoti = risoluzione del tablet;
-/// X e Y vuoti = a destra degli altri monitor.
+/// %APPDATA%\TabletMonitor\settings.json. Empty Width and Height = tablet resolution;
+/// empty X and Y = to the right of the other monitors.
 /// </summary>
 public record Settings
 {
@@ -19,7 +19,7 @@ public record Settings
 
     public static Settings Load(string path) => Read(path) ?? new();
 
-    /// <summary>Predefiniti se il file manca, null se c'è ma non si legge.</summary>
+    /// <summary>Defaults if the file is missing, null if it exists but cannot be read.</summary>
     static Settings? Read(string path)
     {
         if (!File.Exists(path)) return new();
@@ -43,7 +43,7 @@ public record Settings
 
     public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, Options));
 
-    /// <summary>Un file scritto male a mano non viene toccato: si perderebbe il resto.</summary>
+    /// <summary>A file mistyped by hand is left alone: the rest would be lost.</summary>
     public static void SavePosition(string path, int x, int y)
     {
         if (Read(path) is { } s && (s.X, s.Y) != (x, y)) (s with { X = x, Y = y }).Save(path);

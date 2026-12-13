@@ -1,19 +1,19 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- senza finestra: la console, se c'è, è quella di chi lo lancia -->
+    <!-- no window: the console, if any, belongs to whoever starts it -->
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
-  <!-- gli using automatici di Windows Forms rendono ambigui Timer e LinkState: li chiede chi li usa -->
+  <!-- the automatic Windows Forms usings make Timer and LinkState ambiguous: whoever needs them imports them -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
@@ -25,7 +25,7 @@
     <PackageReference Include="Vortice.MediaFoundation" Version="3.8.3" />
   </ItemGroup>
 
-  <!-- adb accanto al programma, con la sua licenza -->
+  <!-- adb next to the program, with its licence -->
   <ItemGroup>
     <None Include="$(LOCALAPPDATA)\Android\Sdk\platform-tools\adb.exe;$(LOCALAPPDATA)\Android\Sdk\platform-tools\AdbWin*.dll;$(LOCALAPPDATA)\Android\Sdk\platform-tools\NOTICE.txt"
           Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

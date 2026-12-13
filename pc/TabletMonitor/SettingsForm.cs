@@ -2,7 +2,7 @@ using System.Windows.Forms;
 
 namespace TabletMonitor;
 
-/// <summary>Finestra delle impostazioni; la posizione del monitor resta quella ricordata.</summary>
+/// <summary>Settings window; the monitor position stays the remembered one.</summary>
 public sealed class SettingsForm : Form
 {
     readonly string _path;
@@ -12,7 +12,7 @@ public sealed class SettingsForm : Form
     public readonly NumericUpDown Fps = Number(1, 60);
     public readonly NumericUpDown Bitrate = Number(1, 200);
 
-    /// <param name="adb">null senza adb: la parte di collegamento non compare.</param>
+    /// <param name="adb">null without adb: the connection section is not shown.</param>
     public SettingsForm(string path, Func<string[], Task<(bool Ok, string Output)>>? adb = null)
     {
         _path = path;
@@ -85,7 +85,7 @@ public sealed class SettingsForm : Form
             var found = AdbManager.ParseDevices((await adb(["devices", "-l"])).Output);
             devices.Text = found.Count == 0 ? "No tablet found" : string.Join('\n', found.Select(Describe));
         }
-        // un solo comando alla volta: i pulsanti si spengono finché adb not responding
+        // one command at a time: the buttons are disabled until adb answers
         async Task Run(Button button, params string[] args)
         {
             if (args.Any(string.IsNullOrWhiteSpace)) { result.Text = "Fill in the fields first."; return; }

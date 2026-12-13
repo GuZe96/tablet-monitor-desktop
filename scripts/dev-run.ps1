@@ -1,7 +1,7 @@
 # Builds, installs the app on the tablet (USB) and streams the virtual monitor.
 # The program sets up the adb tunnel and starts the app.
-# Usage: scripts\prova.ps1            virtual monitor (Ctrl+C to quit)
-#      scripts\prova.ps1 -Monitor 2   mirror an existing monitor (list: TabletMonitor.exe --list)
+# Usage: scripts\dev-run.ps1            virtual monitor (Ctrl+C to quit)
+#      scripts\dev-run.ps1 -Monitor 2   mirror an existing monitor (list: TabletMonitor.exe --list)
 param([int]$Monitor = -1)
 
 $ErrorActionPreference = 'Stop'

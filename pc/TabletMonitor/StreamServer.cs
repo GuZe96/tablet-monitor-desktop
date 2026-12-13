@@ -8,23 +8,23 @@ namespace TabletMonitor;
 
 public record StreamConfig(int Width, int Height, int Fps);
 
-/// <summary>Produce i frame H.264 Annex B; i keyframe contengono SPS e PPS.</summary>
+/// <summary>Produces Annex B H.264 frames; keyframes contain SPS and PPS.</summary>
 public interface IFrameSource
 {
     StreamConfig Start(Hello hello);
     event Action<byte[], long, bool>? Encoded;
     void RequestKeyframe();
-    /// <summary>Il tablet non sta al passo e si sono scartati dei frame.</summary>
+    /// <summary>The tablet cannot keep up and some frames were dropped.</summary>
     void Congested();
-    /// <summary>Il monitor è cambiato: la sessione si chiude e il tablet si ricollega.</summary>
+    /// <summary>The monitor changed: the session closes and the tablet reconnects.</summary>
     event Action? Lost;
     void Stop();
 }
 
-/// <summary>Un solo tablet alla volta, solo su 127.0.0.1 (ci arriva con adb reverse).</summary>
+/// <summary>One tablet at a time, only on 127.0.0.1 (it gets there through adb reverse).</summary>
 public sealed class StreamServer
 {
-    const int MaxQueued = 3; // oltre questo il tablet è in ritardo: meglio saltare che accumulare
+    const int MaxQueued = 3; // beyond this the tablet is late: better to skip than to pile up
 
     readonly byte[] _token;
     readonly IFrameSource _source;
@@ -35,9 +35,9 @@ public sealed class StreamServer
 
     public event Action<Hello>? ClientConnected;
     public event Action<Touch>? Touched;
-    /// <summary>La sessione è finita: chi inietta il touch deve rilasciare i pulsanti.</summary>
+    /// <summary>The session is over: whoever injects touch must release the buttons.</summary>
     public event Action? ClientDisconnected;
-    /// <summary>La trasmissione non è partita: il motivo, da mostrare all'utente.</summary>
+    /// <summary>Streaming did not start: the reason, to show the user.</summary>
     public event Action<string>? StartFailed;
     public double RoundTripMs { get; private set; }
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -50,7 +50,7 @@ public sealed class StreamServer
         _listener.Start();
     }
 
-    /// <summary>Chiude la sessione aperta; il tablet si ricollega da sé.</summary>
+    /// <summary>Closes the open session; the tablet reconnects by itself.</summary>
     public void DropClient() => _current?.Cancel();
 
     public async Task RunAsync(CancellationToken ct)
@@ -131,7 +131,7 @@ public sealed class StreamServer
                 if (waitingKey && !key) return;
                 if (!key && frames >= MaxQueued)
                 {
-                    // scarta i frame in coda, tiene ping/pong
+                    // drops the queued frames, keeps ping/pong
                     var keep = queue.Where(q => q.Type != MsgType.Frame).ToArray();
                     queue.Clear();
                     foreach (var q in keep) queue.Enqueue(q);
@@ -198,7 +198,7 @@ public sealed class StreamServer
                         configSent = true;
                     }
                     await Protocol.WriteAsync(stream, item.Type, item.Payload, ct);
-                    // il frame conta in coda finché non è stato scritto
+                    // the frame counts as queued until it has been written
                     if (item.Type == MsgType.Frame) lock (queue) frames = Math.Max(0, frames - 1);
                 }
             }

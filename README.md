@@ -22,7 +22,7 @@ If you find it useful and want to support the project:
 |---|---|
 | `TabletMonitor.exe` | [releases of this repository](https://github.com/GuZe96/tablet-monitor-desktop/releases/latest) |
 | `TabletMonitor.apk` | [releases of the Android app](https://github.com/GuZe96/tablet-monitor-android/releases/latest) |
-| `installa-driver.ps1` | [scripts](scripts) folder |
+| `install-driver.ps1` | [scripts](scripts) folder |
 
 The repositories are private: if someone else needs this guide, send them the three files.
 
@@ -43,7 +43,7 @@ You only do this once.
 This is the component that makes Windows believe it has one more screen.
 
 1. Open the Start menu, search for **PowerShell**, choose **Run as administrator**.
-2. Go to the folder where you put `installa-driver.ps1`, for example:
+2. Go to the folder where you put `install-driver.ps1`, for example:
 
 ```powershell
 cd $HOME\Downloads
@@ -52,7 +52,7 @@ cd $HOME\Downloads
 3. Run the script:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\installa-driver.ps1
+powershell -ExecutionPolicy Bypass -File .\install-driver.ps1
 ```
 
 At the end you should see `INSTALLATION COMPLETE`. If you also see `RESTART REQUIRED`, restart the PC.
@@ -154,7 +154,7 @@ Building requires the .NET 10 SDK, Android Studio and Android platform-tools.
 
 With the tablet plugged in, from PowerShell:
 
-    powershell -ExecutionPolicy Bypass -File scripts\installa.ps1
+    powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 
 The program goes to `%LOCALAPPDATA%\Programs\TabletMonitor` and starts with Windows. The first time it asks
 for administrator rights for the [virtual monitor driver](docs/driver.md). For Wi-Fi: [docs/wifi.md](docs/wifi.md).
@@ -164,15 +164,15 @@ from the Android app release and put it in the root folder before running the sc
 
 ### Portable version
 
-    powershell -ExecutionPolicy Bypass -File scripts\portabile.ps1
+    powershell -ExecutionPolicy Bypass -File scripts\portable.ps1
 
 Builds `dist\TabletMonitor.exe`: a single file, without a window, that you can copy anywhere and double-click.
-The PC must already have the virtual monitor driver and the tablet the app: `installa.ps1` installs both.
+The PC must already have the virtual monitor driver and the tablet the app: `install.ps1` installs both.
 Settings stay in `%APPDATA%\TabletMonitor`.
 
 ### Uninstall
 
-    powershell -ExecutionPolicy Bypass -File scripts\disinstalla.ps1
+    powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1
 
 Removes the program, automatic start, settings, driver and, if the tablet is connected, the app.
 The adb pairing keys remain (`%USERPROFILE%\.android`).
@@ -180,7 +180,7 @@ The adb pairing keys remain (`%USERPROFILE%\.android`).
 ### Other
 
 - If `C:\VirtualDisplayDriver\vdd_settings.xml` is missing, the program recreates it from the driver's copy.
-- To try without installing: `scripts\prova.ps1`.
+- To try without installing: `scripts\dev-run.ps1`.
 
 ### Settings file
 

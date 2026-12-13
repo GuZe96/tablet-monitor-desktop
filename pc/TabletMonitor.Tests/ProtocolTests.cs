@@ -2,7 +2,7 @@ using TabletMonitor;
 
 namespace TabletMonitor.Tests;
 
-// Stessi vettori di android/.../ProtocolTest.kt (docs/vettori-protocollo.md).
+// Same vectors as android/.../ProtocolTest.kt (docs/protocol-vectors.md).
 public class ProtocolTests
 {
     const string Ping1 = "00000008050000000000000001";
@@ -11,7 +11,7 @@ public class ProtocolTests
     static Task<Message?> Read(byte[] bytes) => Protocol.ReadAsync(new MemoryStream(bytes), default).AsTask();
 
     [Fact]
-    public async Task Scrive_un_ping()
+    public async Task Writes_a_ping()
     {
         var ms = new MemoryStream();
         await Protocol.WriteAsync(ms, MsgType.Ping, new byte[] { 0, 0, 0, 0, 0, 0, 0, 1 }, default);
@@ -19,7 +19,7 @@ public class ProtocolTests
     }
 
     [Fact]
-    public async Task Legge_un_ping()
+    public async Task Reads_a_ping()
     {
         var m = await Read(Convert.FromHexString(Ping1));
         Assert.Equal(MsgType.Ping, m!.Type);
@@ -27,7 +27,7 @@ public class ProtocolTests
     }
 
     [Fact]
-    public void Decodifica_hello()
+    public void Decodes_hello()
     {
         var h = Hello.Parse(Convert.FromHexString(HelloHex));
         Assert.Equal((1, 2560, 1600, 320, 60, 1), (h.Version, h.Width, h.Height, h.Dpi, h.Fps, h.Codecs));
@@ -35,16 +35,16 @@ public class ProtocolTests
     }
 
     [Fact]
-    public void Hello_di_lunghezza_errata_rifiutato() =>
+    public void Hello_with_wrong_length_is_rejected() =>
         Assert.Throws<InvalidDataException>(() => Hello.Parse(new byte[10]));
 
     [Fact]
-    public async Task Lunghezza_oltre_8_MiB_rifiutata() =>
+    public async Task Length_over_8_MiB_is_rejected() =>
         await Assert.ThrowsAsync<InvalidDataException>(() => Read(Convert.FromHexString("0080000105")));
 
     [Theory]
     [InlineData("")]
     [InlineData("000000")]
     [InlineData("00000008050000")]
-    public async Task Flusso_troncato_da_null(string hex) => Assert.Null(await Read(Convert.FromHexString(hex)));
+    public async Task Truncated_stream_gives_null(string hex) => Assert.Null(await Read(Convert.FromHexString(hex)));
 }

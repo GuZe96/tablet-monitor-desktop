@@ -1,124 +1,124 @@
-# Tablet Monitor: design del progetto
+# Tablet Monitor: project design
 
-Data: 2026-12-12. Stato: bozza da approvare, poi piano di implementazione.
+Date: 2026-12-12. Status: draft to approve, then implementation plan.
 
-## 1. Intento e perché
+## 1. Intent and why
 
-Trasformare un tablet Android in un quarto monitor a tutti gli effetti di un PC Windows che ha già tre schermi. Il tablet deve comparire in Windows come un display vero (finestre trascinabili, posizione nel layout dei monitor, risoluzione propria), non come una copia di uno schermo esistente.
+Turn an Android tablet into a fully fledged fourth monitor of a Windows PC that already has three screens. The tablet must appear in Windows as a real display (windows can be dragged to it, it has a place in the monitor layout and its own resolution), not as a copy of an existing screen.
 
-Perché un'app propria: nessun abbonamento, nessun account, nessun servizio esterno, controllo totale su latenza e qualità. L'uso previsto è da scrivania, come monitor secondario "funzionale" (documenti, chat, strumenti, codice; il video fluido è un bonus, non il centro).
+Why our own app: no subscription, no account, no external service, full control over latency and quality. The expected use is at a desk, as a secondary "working" monitor (documents, chat, tools, code; smooth video is a bonus, not the point).
 
-## 2. Obiettivi, non-obiettivi, anti-obiettivi
+## 2. Goals, non-goals, anti-goals
 
-**Obiettivi**
-- Il tablet appare in Windows come monitor esteso (4º schermo), posizionabile nel layout.
-- Collegamento automatico: se il tablet è collegato via USB si usa l'USB, altrimenti si usa il Wi-Fi, senza che l'utente scelga.
-- Latenza percepita bassa (target: sotto i 60 ms su USB, sotto i 100 ms su Wi-Fi), 60 fps a risoluzione nativa del tablet o a 1080p.
-- Avvio quasi senza interazione: il programma Windows avvia da solo l'app sul tablet.
-- Riconnessione automatica se si stacca il cavo o cade il Wi-Fi.
-- Touch del tablet come input per Windows (fase finale).
+**Goals**
+- The tablet appears in Windows as an extended monitor (4th screen), placeable in the layout.
+- Automatic connection: if the tablet is plugged in over USB, USB is used, otherwise Wi-Fi, without the user choosing.
+- Low perceived latency (target: under 60 ms over USB, under 100 ms over Wi-Fi), 60 fps at the tablet's native resolution or 1080p.
+- Start with almost no interaction: the Windows program starts the app on the tablet by itself.
+- Automatic reconnection if the cable is unplugged or Wi-Fi drops.
+- Tablet touch as input for Windows (last phase).
 
-**Non-obiettivi**
-- Bluetooth come canale video (banda insufficiente).
-- Supporto iOS/iPadOS, macOS o Linux.
-- Audio, HDR, più tablet contemporanei, accesso da Internet.
-- Scrivere un driver di display da zero.
+**Non-goals**
+- Bluetooth as a video channel (not enough bandwidth).
+- iOS/iPadOS, macOS or Linux support.
+- Audio, HDR, several tablets at once, access from the Internet.
+- Writing a display driver from scratch.
 
-**Anti-obiettivi (sarebbe un fallimento anche se funziona)**
-- Dipendere da un account, da un cloud o da un abbonamento.
-- Richiedere root sul tablet o la "modalità test" di Windows.
-- Un tablet che mostra solo una copia di un altro monitor.
+**Anti-goals (it would be a failure even if it works)**
+- Depending on an account, a cloud or a subscription.
+- Requiring root on the tablet or Windows "test mode".
+- A tablet that only shows a copy of another monitor.
 
-## 3. Vincoli
+## 3. Constraints
 
-- PC: Windows 10 o 11 x64 (consigliato Windows 11). Scheda video non nota: la codifica H.264 passa da Media Foundation, che usa l'encoder hardware di NVIDIA, AMD o Intel se presente e ricade su quello software altrimenti.
-- Tablet: Android 11 o superiore (serve il debug wireless per il Wi-Fi). Modello e risoluzione non noti: l'app li comunica al PC all'avvio.
-- Per il Wi-Fi serve aver attivato il debug wireless e fatto un solo abbinamento iniziale. Il debug wireless in Android può spegnersi o cambiare porta quando cambia rete: va previsto.
-- Il driver di display virtuale richiede un'installazione una tantum con permessi di amministratore.
-- Il Bluetooth non è usato per il video.
+- PC: Windows 10 or 11 x64 (Windows 11 recommended). Graphics card unknown: H.264 encoding goes through Media Foundation, which uses the NVIDIA, AMD or Intel hardware encoder if present and falls back to the software one otherwise.
+- Tablet: Android 11 or later (wireless debugging is needed for Wi-Fi). Model and resolution unknown: the app tells the PC at start.
+- Wi-Fi requires wireless debugging to be enabled and one initial pairing. Android wireless debugging can turn off or change port when the network changes: this must be handled.
+- The virtual display driver needs a one-time installation with administrator rights.
+- Bluetooth is not used for video.
 
-## 4. Approcci considerati
+## 4. Approaches considered
 
-| | Approccio | Pro | Contro |
+| | Approach | Pros | Cons |
 |---|---|---|---|
-| **A (scelto)** | App nativa Windows (C#) + driver di display virtuale open source già firmato + app Android (Kotlin), collegate tramite tunnel ADB | Latenza bassa, controllo totale, niente abbonamenti | Più lavoro iniziale; il driver è un componente non scritto da noi |
-| B | Come A, ma cattura e codifica delegate a FFmpeg | Prototipo rapidissimo | Dipendenza esterna, meno controllo; utile solo come spike |
-| C | Tablet come client web (WebRTC nel browser) | Nessuna app Android | Latenza più alta, nessuna app propria |
-| Scartato | Driver di display scritto da zero | Nessuna dipendenza | Richiede firma driver o modalità test; progetto a sé |
+| **A (chosen)** | Native Windows app (C#) + already signed open source virtual display driver + Android app (Kotlin), linked through an ADB tunnel | Low latency, full control, no subscriptions | More initial work; the driver is a component not written by us |
+| B | Like A, but capture and encoding handed to FFmpeg | Very quick prototype | External dependency, less control; useful only as a spike |
+| C | Tablet as a web client (WebRTC in the browser) | No Android app | Higher latency, no app of our own |
+| Discarded | Display driver written from scratch | No dependency | Needs driver signing or test mode; a project in itself |
 
-Scelta fatta insieme all'utente: **A**, con selezione automatica USB/Wi-Fi.
+Choice made together with the user: **A**, with automatic USB/Wi-Fi selection.
 
-## 5. Architettura
+## 5. Architecture
 
 ```
- PC Windows                                         Tablet Android
+ Windows PC                                         Android tablet
 ┌─────────────────────────────┐                  ┌──────────────────────┐
-│ Driver display virtuale     │                  │ App Kotlin           │
-│  (monitor 4, IddCx)         │                  │  - connessione TCP   │
-│        │ frame              │                  │    a 127.0.0.1:PORT  │
+│ Virtual display driver      │                  │ Kotlin app           │
+│  (monitor 4, IddCx)         │                  │  - TCP connection    │
+│        │ frame              │                  │    to 127.0.0.1:PORT │
 │        ▼                    │   adb reverse    │  - MediaCodec H.264  │
-│ Cattura (solo quel monitor) │  ◄────────────►  │  - SurfaceView       │
-│        ▼                    │  (USB o Wi-Fi)   │    a schermo intero  │
-│ Encoder H.264 hardware      │                  │  - eventi touch      │
+│ Capture (that monitor only) │  ◄────────────►  │  - SurfaceView       │
+│        ▼                    │  (USB or Wi-Fi)  │    full screen       │
+│ Hardware H.264 encoder      │                  │  - touch events      │
 │        ▼                    │                  └──────────────────────┘
-│ Server TCP su PORT          │
-│ Gestore ADB (auto USB/WiFi) │
+│ TCP server on PORT          │
+│ ADB manager (auto USB/WiFi) │
 └─────────────────────────────┘
 ```
 
-### 5.1 Componenti Windows (C#, .NET 8)
-1. **Gestore display virtuale**: crea/rimuove il monitor virtuale con il driver esterno, imposta risoluzione e frequenza prese dal tablet, lo posiziona nel layout (di default a destra dell'ultimo monitor, configurabile).
-2. **Cattura**: cattura solo il monitor virtuale (Windows.Graphics.Capture o Desktop Duplication, a scelta del builder dopo un breve spike), con puntatore del mouse.
-3. **Encoder**: H.264 hardware via Media Foundation, bitrate adattivo, keyframe su richiesta.
-4. **Server**: socket TCP in ascolto su localhost, protocollo di sezione 6.
-5. **Gestore ADB**: usa `adb.exe` di platform-tools incluso nel pacchetto (licenza Apache 2.0). Controlla periodicamente i dispositivi; se c'è un tablet via USB usa quello, altrimenti prova l'ultimo indirizzo Wi-Fi noto. Per entrambi esegue `adb reverse tcp:PORT tcp:PORT` e poi avvia l'app (`adb shell am start`). Un solo percorso di codice per USB e Wi-Fi.
-6. **Interfaccia**: icona nella barra di sistema con stato (cercando, connesso via USB, connesso via Wi-Fi), avvio con Windows, impostazioni minime (posizione, risoluzione, fps, bitrate).
+### 5.1 Windows components (C#, .NET 8)
+1. **Virtual display manager**: creates/removes the virtual monitor with the external driver, sets resolution and refresh rate taken from the tablet, places it in the layout (by default to the right of the last monitor, configurable).
+2. **Capture**: captures only the virtual monitor (Windows.Graphics.Capture or Desktop Duplication, the builder's choice after a short spike), with the mouse pointer.
+3. **Encoder**: hardware H.264 through Media Foundation, adaptive bitrate, keyframes on request.
+4. **Server**: TCP socket listening on localhost, protocol of section 6.
+5. **ADB manager**: uses the platform-tools `adb.exe` included in the package (Apache 2.0 licence). Periodically checks the devices; if there is a tablet over USB it uses it, otherwise it tries the last known Wi-Fi address. For both it runs `adb reverse tcp:PORT tcp:PORT` and then starts the app (`adb shell am start`). A single code path for USB and Wi-Fi.
+6. **Interface**: system tray icon with state (searching, connected over USB, connected over Wi-Fi), start with Windows, minimal settings (position, resolution, fps, bitrate).
 
-### 5.2 Componenti Android (Kotlin)
-- Activity a schermo intero, schermo sempre acceso, barre di sistema nascoste.
-- Client TCP verso 127.0.0.1:PORT (il tunnel `adb reverse` lo porta al PC), con riconnessione automatica.
-- Decodifica con MediaCodec in modalità a bassa latenza, rendering su Surface.
-- Invia al PC la risoluzione, la densità e la frequenza dello schermo nell'handshake.
-- Fase finale: invia eventi touch.
+### 5.2 Android components (Kotlin)
+- Full screen activity, screen always on, system bars hidden.
+- TCP client to 127.0.0.1:PORT (the `adb reverse` tunnel takes it to the PC), with automatic reconnection.
+- Decoding with MediaCodec in low latency mode, rendering to a Surface.
+- Sends the PC the screen resolution, density and refresh rate in the handshake.
+- Last phase: sends touch events.
 
-### 5.3 Driver di display virtuale (dipendenza esterna)
-Si usa un driver Indirect Display (IddCx) open source già firmato, di cui esistono progetti pubblici su GitHub (ad esempio Virtual-Display-Driver di VirtualDrivers/MikeTheTech, licenza MIT). Da verificare nel piano: licenza, stato di firma della release scelta, come si configura la risoluzione dall'esterno, compatibilità con la versione di Windows del PC. Windows 11 recente è consigliato. Piano B se il driver scelto non va: un altro IDD open source firmato, non la scrittura di un driver proprio.
+### 5.3 Virtual display driver (external dependency)
+An already signed open source Indirect Display (IddCx) driver is used; there are public projects on GitHub (for example Virtual-Display-Driver by VirtualDrivers/MikeTheTech, MIT licence). To check in the plan: licence, signing status of the chosen release, how the resolution is configured from outside, compatibility with the PC's Windows version. A recent Windows 11 is recommended. Plan B if the chosen driver does not work: another signed open source IDD, not writing our own driver.
 
-## 6. Protocollo (proposta)
+## 6. Protocol (proposal)
 
-Un flusso TCP con messaggi a lunghezza prefissata:
-- **Handshake (tablet → PC)**: versione protocollo, larghezza, altezza, densità, frequenza, codec supportati.
-- **Config (PC → tablet)**: parametri del flusso (risoluzione effettiva, fps, SPS/PPS H.264).
-- **Frame (PC → tablet)**: timestamp, flag keyframe, dati H.264.
-- **Controllo (bidirezionale)**: richiesta keyframe, ping/pong per stima della latenza, chiusura.
-- **Touch (tablet → PC)**: identificatore del tocco, stato, coordinate normalizzate 0–1 (fase finale).
+A TCP stream with length-prefixed messages:
+- **Handshake (tablet → PC)**: protocol version, width, height, density, refresh rate, supported codecs.
+- **Config (PC → tablet)**: stream parameters (actual resolution, fps, H.264 SPS/PPS).
+- **Frame (PC → tablet)**: timestamp, keyframe flag, H.264 data.
+- **Control (both ways)**: keyframe request, ping/pong to estimate latency, close.
+- **Touch (tablet → PC)**: touch identifier, state, coordinates normalised 0–1 (last phase).
 
-## 7. Fasi e criteri di successo
+## 7. Phases and success criteria
 
-1. **Spike di cattura e flusso (senza driver)**: un monitor reale esistente viene mostrato sul tablet via USB. Successo: immagine fluida, latenza misurata, pipeline cattura→encode→rete→decode dimostrata.
-2. **Monitor virtuale**: installazione driver, monitor 4 visibile in Windows, trascinamento di finestre, cattura solo di quel monitor con risoluzione del tablet. Successo: il tablet si comporta come un monitor esteso.
-3. **Collegamento automatico USB/Wi-Fi**: gestore ADB, avvio automatico dell'app, riconnessione. Successo: staccare il cavo passa al Wi-Fi (se già abbinato) senza interventi, e viceversa.
-4. **Touch e rifinitura**: input touch mappato sul monitor virtuale, icona nella barra di sistema, impostazioni, avvio con Windows, installer. Successo: uso quotidiano stabile per ore.
+1. **Capture and streaming spike (no driver)**: an existing real monitor is shown on the tablet over USB. Success: smooth picture, measured latency, capture→encode→network→decode pipeline proven.
+2. **Virtual monitor**: driver installation, monitor 4 visible in Windows, windows dragged to it, capture of that monitor only at the tablet's resolution. Success: the tablet behaves as an extended monitor.
+3. **Automatic USB/Wi-Fi connection**: ADB manager, automatic app start, reconnection. Success: unplugging the cable switches to Wi-Fi (if already paired) without any action, and back.
+4. **Touch and finishing**: touch input mapped to the virtual monitor, tray icon, settings, start with Windows, installer. Success: stable daily use for hours.
 
-## 8. Rischi
+## 8. Risks
 
-- Driver virtuale: dipendenza da un progetto terzo; aggiornamenti di Windows possono rompere la compatibilità.
-- Debug wireless Android: cambia porta o si spegne a ogni cambio di rete; serve ri-abbinamento a volte.
-- Latenza su Wi-Fi: tipicamente peggiore e variabile; bitrate adattivo e rete a 5 GHz.
-- Scheda video non nota: l'encoder hardware potrebbe comportarsi diversamente tra produttori.
-- Consumo batteria del tablet: previsto l'uso con alimentazione collegata.
+- Virtual driver: dependency on a third party project; Windows updates may break compatibility.
+- Android wireless debugging: changes port or turns off at every network change; sometimes pairing again is needed.
+- Latency over Wi-Fi: typically worse and variable; adaptive bitrate and a 5 GHz network.
+- Unknown graphics card: the hardware encoder may behave differently between vendors.
+- Tablet battery drain: use with the charger plugged in is expected.
 
-## 9. Lasciato al builder
+## 9. Left to the builder
 
-- Scelta tra Windows.Graphics.Capture e Desktop Duplication dopo lo spike.
-- Libreria o API per ridimensionare e posizionare il monitor virtuale.
-- Dettagli di formato del protocollo, porta, gestione del buffer e del jitter.
-- Struttura dei progetti, test, installer.
-- Scelta di .NET 8 e Kotlin è indicata come proposta di default, modificabile se emergono motivi tecnici.
+- Choice between Windows.Graphics.Capture and Desktop Duplication after the spike.
+- Library or API to resize and position the virtual monitor.
+- Protocol format details, port, buffer and jitter handling.
+- Project structure, tests, installer.
+- .NET 8 and Kotlin are the default proposal, changeable if technical reasons come up.
 
-## 10. Decisioni prese da Claude (da confermare)
+## 10. Decisions taken by Claude (to confirm)
 
-- C#/.NET 8 per il PC, Kotlin per Android.
-- Un solo percorso di trasporto: `adb reverse` sia su USB sia su Wi-Fi, invece di una connessione LAN diretta. Una connessione LAN diretta con scoperta mDNS resta un'ottimizzazione futura se il Wi-Fi via ADB risulta troppo lento.
-- Fasi nell'ordine della sezione 7, con touch per ultimo.
-- Include in distribuzione `adb.exe` (platform-tools).
+- C#/.NET 8 for the PC, Kotlin for Android.
+- A single transport path: `adb reverse` over both USB and Wi-Fi, instead of a direct LAN connection. A direct LAN connection with mDNS discovery remains a future optimisation if Wi-Fi through ADB turns out too slow.
+- Phases in the order of section 7, with touch last.
+- `adb.exe` (platform-tools) is included in the distribution.

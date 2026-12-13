@@ -5,7 +5,7 @@ namespace TabletMonitor.Tests;
 public class BitrateControlTests
 {
     [Fact]
-    public void Scende_quando_la_coda_si_riempie_ma_non_due_volte_di_fila()
+    public void Goes_down_when_the_queue_fills_but_not_twice_in_a_row()
     {
         var c = new BitrateControl(20_000_000);
         Assert.Equal(14_000_000, c.Congested(10_000));
@@ -16,7 +16,7 @@ public class BitrateControlTests
     }
 
     [Fact]
-    public void Risale_con_calma_fino_al_massimo()
+    public void Climbs_back_slowly_to_the_maximum()
     {
         var c = new BitrateControl(20_000_000);
         c.Congested(10_000);

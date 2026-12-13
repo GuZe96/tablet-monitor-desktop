@@ -35,8 +35,8 @@ else { Write-Warning 'No tablet connected: app not installed. Plug in the cable 
 
 if (-not (Get-CimInstance Win32_PnPEntity | Where-Object { $_.HardwareID -contains 'Root\MttVDD' })) {
     'Installing the virtual monitor driver (needs administrator)'
-    $p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\installa-driver.ps1`""
-    if ($p.ExitCode -ne 0) { throw "Driver not installed: see $env:TEMP\installa-driver.log" }
+    $p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\install-driver.ps1`""
+    if ($p.ExitCode -ne 0) { throw "Driver not installed: see $env:TEMP\install-driver.log" }
 }
 
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' TabletMonitor "`"$dir\TabletMonitor.exe`" --background"

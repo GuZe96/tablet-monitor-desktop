@@ -9,14 +9,14 @@ public sealed class SettingsTests : IDisposable
     public void Dispose() => File.Delete(_path);
 
     [Fact]
-    public void Senza_file_valgono_i_predefiniti()
+    public void Without_a_file_the_defaults_apply()
     {
         Assert.Equal(new Settings(), Settings.Load(_path));
         Assert.Equal((60, 20), (new Settings().Fps, new Settings().BitrateMbit));
     }
 
     [Fact]
-    public void File_corrotto_da_i_predefiniti_e_non_viene_sovrascritto()
+    public void A_corrupt_file_gives_defaults_and_is_not_overwritten()
     {
         File.WriteAllText(_path, "{ \"Fps\": ");
         Assert.Equal(new Settings(), Settings.Load(_path));
@@ -25,7 +25,7 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void Ricorda_la_posizione_senza_perdere_il_resto()
+    public void Remembers_the_position_without_losing_the_rest()
     {
         File.WriteAllText(_path, "{ \"Fps\": 30 }");
         Settings.SavePosition(_path, -1280, 40);
@@ -33,7 +33,7 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void Valori_assurdi_vengono_riportati_nei_limiti()
+    public void Absurd_values_are_brought_within_limits()
     {
         File.WriteAllText(_path, "{ \"Fps\": 500, \"BitrateMbit\": 0, \"Width\": -5, \"Height\": 800 }");
         var s = Settings.Load(_path);
@@ -48,7 +48,7 @@ public sealed class SettingsFormTests : IDisposable
     public void Dispose() => File.Delete(_path);
 
     [Fact]
-    public void La_finestra_salva_le_scelte_e_non_perde_la_posizione()
+    public void The_window_saves_the_choices_and_keeps_the_position()
     {
         new Settings { X = -5, Y = 7, Fps = 30 }.Save(_path);
         using var form = new SettingsForm(_path);
@@ -65,7 +65,7 @@ public sealed class SettingsFormTests : IDisposable
 public class CopyAdbTests
 {
     [Fact]
-    public void Copia_adb_in_un_posto_fisso()
+    public void Copies_adb_to_a_fixed_place()
     {
         var root = Directory.CreateTempSubdirectory().FullName;
         try

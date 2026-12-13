@@ -1,6 +1,6 @@
 #Requires -RunAsAdministrator
-# Removes the virtual monitor and everything installa-driver.ps1 added.
-param([string]$Log = "$env:TEMP\rimuovi-driver.log")
+# Removes the virtual monitor and everything install-driver.ps1 added.
+param([string]$Log = "$env:TEMP\remove-driver.log")
 $ErrorActionPreference = 'Stop'
 Start-Transcript $Log | Out-Null
 try {

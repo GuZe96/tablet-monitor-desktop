@@ -3,7 +3,7 @@ using System.Windows.Forms;
 
 namespace TabletMonitor;
 
-/// <summary>Icona nella barra di sistema, su un suo thread: stato, impostazioni, uscita.</summary>
+/// <summary>System tray icon, on its own thread: status, settings, exit.</summary>
 public sealed class Tray : IDisposable
 {
     readonly Thread _thread;
@@ -12,7 +12,7 @@ public sealed class Tray : IDisposable
     NotifyIcon _icon = null!;
     ToolStripItem _status = null!;
 
-    /// <summary>Per collegare il tablet dalla finestra delle impostazioni.</summary>
+    /// <summary>To connect the tablet from the settings window.</summary>
     public Func<string[], Task<(bool Ok, string Output)>>? Adb { get; set; }
 
     public Tray(string settingsPath, Action quit)
@@ -31,7 +31,7 @@ public sealed class Tray : IDisposable
             });
             menu.Items.Add("Exit", null, (_, _) => quit());
             _icon = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Tablet Monitor", ContextMenuStrip = menu, Visible = true };
-            _ = menu.Handle; // crea il contesto di sincronizzazione di Windows Forms
+            _ = menu.Handle; // creates the Windows Forms synchronization context
             _ui = SynchronizationContext.Current!;
             _ready.Set();
             Application.Run();
@@ -46,7 +46,7 @@ public sealed class Tray : IDisposable
     public void Status(string text) => _ui.Post(_ =>
     {
         _status.Text = $"Tablet Monitor: {text}";
-        // l'icona accetta al massimo 127 caratteri
+        // the icon accepts 127 characters at most
         _icon.Text = _status.Text[..Math.Min(_status.Text.Length, 127)];
     }, null);
 

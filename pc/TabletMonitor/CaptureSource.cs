@@ -2,7 +2,7 @@ using Vortice.Direct3D11;
 
 namespace TabletMonitor;
 
-/// <summary>Monitor → Capture → Encoder, creati quando un tablet si collega.</summary>
+/// <summary>Monitor → Capture → Encoder, created when a tablet connects.</summary>
 public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitrate, int maxFps = 60, bool software = false) : IFrameSource
 {
     ID3D11Device? _device;
@@ -13,7 +13,7 @@ public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitr
     int _frames;
     long _bytes, _encodeUs;
 
-    /// <summary>Il monitor che si sta trasmettendo; null senza tablet.</summary>
+    /// <summary>The monitor being streamed; null without a tablet.</summary>
     public string? MonitorName { get; private set; }
 
     public event Action<byte[], long, bool>? Encoded;
@@ -38,7 +38,7 @@ public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitr
         _capture = new Capture(monitor, _device, fps);
         _capture.Frame += _encoder.Encode;
         _capture.Lost += () => Lost?.Invoke();
-        // Windows.Graphics.Capture non avvisa se il monitor viene staccato dal desktop: si controlla a parte
+        // Windows.Graphics.Capture does not report a monitor being detached from the desktop: checked separately
         _watch = new Timer(_ =>
         {
             Apply(_rate?.Tick(Environment.TickCount64));
@@ -48,7 +48,7 @@ public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitr
                 if (now == null || (now.Handle, now.Width, now.Height) != (monitor.Handle, monitor.Width, monitor.Height))
                     Lost?.Invoke();
             }
-            // durante un cambio di monitor l'elenco può fallire: un'eccezione qui chiuderebbe il programma
+            // the list can fail while a monitor changes: an exception here would close the program
             catch (Exception e) { Console.WriteLine($"Monitor check: {e.Message}"); }
         }, null, 1000, 1000);
         Console.WriteLine($"{monitor.Name} {monitor.Width}x{monitor.Height} -> {width}x{height}@{fps}, {_encoder.Name}");
@@ -80,7 +80,7 @@ public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitr
         _device = null;
     }
 
-    /// <summary>Statistiche dall'ultima chiamata; null se non è uscito nulla.</summary>
+    /// <summary>Statistics since the last call; null if nothing came out.</summary>
     public string? Stats(double seconds)
     {
         int frames = Interlocked.Exchange(ref _frames, 0);

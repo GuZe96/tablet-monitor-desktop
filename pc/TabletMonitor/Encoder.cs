@@ -7,8 +7,8 @@ using Vortice.MediaFoundation;
 namespace TabletMonitor;
 
 /// <summary>
-/// Texture BGRA → NV12 (con ridimensionamento) → H.264 con Media Foundation: encoder hardware,
-/// oppure quello software di Windows se l'hardware manca.
+/// BGRA texture → NV12 (with scaling) → H.264 with Media Foundation: hardware encoder,
+/// or the Windows software one if there is no hardware.
 /// </summary>
 public sealed class Encoder : IDisposable
 {
@@ -32,8 +32,8 @@ public sealed class Encoder : IDisposable
     IMFTransform _transform = null!;
     IMFMediaEventGenerator? _events;
     ICodecAPI _codec = null!;
-    Thread? _eventThread;                 // solo hardware: l'MFT software è sincrono
-    ID3D11Texture2D? _staging;            // solo software: l'immagine va copiata in memoria di sistema
+    Thread? _eventThread;                 // hardware only: the software MFT is synchronous
+    ID3D11Texture2D? _staging;            // software only: the image must be copied to system memory
     int _outputSize;
 
     int _next, _needInput, _pending = -1, _last = -1;
@@ -43,7 +43,7 @@ public sealed class Encoder : IDisposable
 
     public string Name { get; private set; } = "";
 
-    /// <summary>(access unit Annex B, timestamp µs, keyframe)</summary>
+    /// <summary>(Annex B access unit, timestamp µs, keyframe)</summary>
     public event Action<byte[], long, bool>? Encoded;
 
     public Encoder(ID3D11Device device, int width, int height, int fps, int bitrate, bool software = false)
@@ -84,7 +84,7 @@ public sealed class Encoder : IDisposable
             {
                 var transform = activate.ActivateObject<IMFTransform>();
                 transform.Attributes.Set(TransformAttributeKeys.TransformAsyncUnlock, 1u).CheckError();
-                // fallisce per l'encoder di una GPU diversa da quella del device
+                // fails for the encoder of a GPU other than the device's
                 transform.ProcessMessage(TMessageType.MessageSetD3DManager, (UIntPtr)(nuint)_manager.NativePointer);
                 Configure(transform, bitrate);
                 _transform = transform;
@@ -125,7 +125,7 @@ public sealed class Encoder : IDisposable
         Set(CodecApi.MeanBitRate, (uint)bitrate);
         Set(CodecApi.LowLatency, true);
         Set(CodecApi.BPictureCount, 0u);
-        Set(CodecApi.GopSize, (uint)(_fps * 60)); // keyframe solo quando servono
+        Set(CodecApi.GopSize, (uint)(_fps * 60)); // keyframes only when needed
         using (var type = OutputType(bitrate)) transform.SetOutputType(0, type, 0);
         using (var type = VideoType(VideoFormatGuids.NV12)) transform.SetInputType(0, type, 0);
     }
@@ -143,7 +143,7 @@ public sealed class Encoder : IDisposable
         type.Set(MediaTypeAttributeKeys.Subtype, subtype);
         type.Set(MediaTypeAttributeKeys.FrameSize, ((ulong)_width << 32) | (uint)_height);
         type.Set(MediaTypeAttributeKeys.FrameRate, ((ulong)_fps << 32) | 1u);
-        type.Set(MediaTypeAttributeKeys.InterlaceMode, 2u); // progressivo
+        type.Set(MediaTypeAttributeKeys.InterlaceMode, 2u); // progressive
         return type;
     }
 
@@ -174,7 +174,7 @@ public sealed class Encoder : IDisposable
         }
     }
 
-    /// <summary>Il prossimo frame sarà un keyframe; a schermo fermo ricodifica subito l'ultima immagine.</summary>
+    /// <summary>The next frame will be a keyframe; on a still screen the last image is re-encoded at once.</summary>
     public void RequestKeyframe()
     {
         lock (_lock)
@@ -190,7 +190,7 @@ public sealed class Encoder : IDisposable
         }
     }
 
-    // chiamare con _lock preso
+    // call with _lock held
     void Feed()
     {
         if (_pending < 0 || (_staging == null && _needInput == 0)) return;
@@ -222,7 +222,7 @@ public sealed class Encoder : IDisposable
         int length = _width * _height * 3 / 2;
         var buffer = MediaFactory.MFCreateMemoryBuffer(length);
         buffer.Lock(out IntPtr target, out _, out _);
-        // NV12: le righe di crominanza seguono quelle di luminanza, con lo stesso passo
+        // NV12: the chroma rows follow the luma rows, with the same stride
         for (int y = 0; y < _height * 3 / 2; y++)
             unsafe
             {
@@ -234,7 +234,7 @@ public sealed class Encoder : IDisposable
         return buffer;
     }
 
-    // MFT sincrono: si ritira l'uscita subito dopo ogni ingresso
+    // synchronous MFT: collect the output right after every input
     void Drain()
     {
         var frames = new List<(byte[], long, bool)>();
@@ -251,7 +251,7 @@ public sealed class Encoder : IDisposable
             frames.Add(Read(sample));
             sample.Dispose();
         }
-        // dopo il ciclo: chi ascolta può chiedere un keyframe e rientrare qui
+        // after the loop: the listener may ask for a keyframe and re-enter here
         foreach (var (bytes, us, key) in frames) Encoded?.Invoke(bytes, us, key);
     }
 
@@ -285,7 +285,7 @@ public sealed class Encoder : IDisposable
             Usage = VideoUsage.PlaybackNormal,
         });
         _processor = _videoDevice.CreateVideoProcessor(_enumerator, 0);
-        // ingresso RGB full range, uscita BT.709 limited (quello che si aspetta il decoder)
+        // full range RGB input, BT.709 limited output (what the decoder expects)
         _videoContext.VideoProcessorSetStreamColorSpace(_processor, 0, new VideoProcessorColorSpace());
         _videoContext.VideoProcessorSetOutputColorSpace(_processor, new VideoProcessorColorSpace { YCbCr_Matrix = 1, Nominal_Range = 1 });
         _outputs = _ring.Select(t => _videoDevice.CreateVideoProcessorOutputView(t, _enumerator, new VideoProcessorOutputViewDescription
@@ -390,7 +390,7 @@ public sealed class Encoder : IDisposable
         public static readonly Guid ForceKeyFrame = new("398c1b98-8353-475a-9ef2-8f265d260345");
     }
 
-    // solo i metodi fino a SetValue: l'ordine è quello della vtable
+    // only the methods up to SetValue: the order is that of the vtable
     [ComImport, Guid("901db4c7-31ce-41a2-85dc-8fa0bf41b8da"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface ICodecAPI
     {

@@ -6,19 +6,19 @@ namespace TabletMonitor;
 
 public enum TouchState : byte { Down, Move, Up, Cancel }
 
-/// <summary>Un dito: x e y vanno da 0 a 1 sull'immagine.</summary>
+/// <summary>One finger: x and y go from 0 to 1 over the image.</summary>
 public record struct Touch(byte Id, TouchState State, float X, float Y)
 {
     public static Touch Parse(ReadOnlySpan<byte> p) =>
         new(p[0], (TouchState)p[1], BinaryPrimitives.ReadSingleBigEndian(p[2..]), BinaryPrimitives.ReadSingleBigEndian(p[6..]));
 }
 
-/// <summary>Un dito come lo vuole Windows: identificativo, punto del desktop e cosa sta facendo.</summary>
+/// <summary>A finger as Windows wants it: identifier, desktop point and what it is doing.</summary>
 public record struct Contact(int Id, Point Point, uint Flags);
 
 /// <summary>
-/// Messaggi del tablet → iniezioni di touch. Ogni iniezione deve contenere tutte le dita appoggiate;
-/// i gesti (clic destro, scorrimento, zoom) li riconosce poi Windows.
+/// Tablet messages → touch injections. Every injection must contain all the fingers that are down;
+/// Windows then recognises the gestures (right click, scroll, zoom).
 /// </summary>
 public sealed class TouchContacts
 {
@@ -47,7 +47,7 @@ public sealed class TouchContacts
 
             case TouchState.Up when _fingers.ContainsKey(t.Id):
                 List<Contact[]> frames = [];
-                // Windows rifiuta un "su" in un punto diverso dall'ultimo comunicato
+                // Windows rejects an "up" at a point different from the last one reported
                 if (_fingers[t.Id] != point)
                 {
                     _fingers[t.Id] = point;
@@ -65,10 +65,10 @@ public sealed class TouchContacts
         }
     }
 
-    /// <summary>Da chiamare spesso: un dito fermo e non ripetuto viene annullato da Windows.</summary>
+    /// <summary>Call often: a still finger that is not repeated is cancelled by Windows.</summary>
     public IReadOnlyList<Contact[]> Tick() => FingersDown ? [Frame()] : [];
 
-    /// <summary>Gesto annullato o tablet sparito: nessun dito deve restare appoggiato.</summary>
+    /// <summary>Gesture cancelled or tablet gone: no finger must stay down.</summary>
     public IReadOnlyList<Contact[]> Release()
     {
         if (!FingersDown) return [];
@@ -81,16 +81,16 @@ public sealed class TouchContacts
         [.. _fingers.Select(f => new Contact(f.Key, f.Value, f.Key == changed ? flags : Stay))];
 }
 
-/// <summary>Dov'era il cursore prima del tocco, per rimetterlo lì quando le dita si alzano.</summary>
+/// <summary>Where the cursor was before the touch, to put it back when the fingers lift.</summary>
 public sealed class CursorHome
 {
-    const int DelayMs = 100; // il tempo perché il clic arrivi alla finestra toccata
+    const int DelayMs = 100; // time for the click to reach the touched window
     Point? _home;
     long? _liftedMs;
 
     public void Save(Point cursor) => _home ??= cursor;
 
-    /// <summary>La posizione da ripristinare adesso, una volta sola; null se non è il momento.</summary>
+    /// <summary>The position to restore now, only once; null if it is not the moment.</summary>
     public Point? Due(bool fingersDown, long ms)
     {
         if (_home is not { } home || fingersDown)
@@ -106,7 +106,7 @@ public sealed class CursorHome
     }
 }
 
-/// <summary>Inietta in Windows, come touch vero, le dita ricevute dal tablet.</summary>
+/// <summary>Injects into Windows, as real touch, the fingers received from the tablet.</summary>
 public sealed class Input : IDisposable
 {
     readonly Func<Rectangle?> _monitor;
@@ -118,12 +118,12 @@ public sealed class Input : IDisposable
     readonly object _lock = new();
     Rectangle _bounds;
 
-    /// <param name="cursorBack">Chiamata dopo aver rimesso a posto il cursore.</param>
+    /// <param name="cursorBack">Called after the cursor has been put back.</param>
     public Input(Func<Rectangle?> monitor, Action cursorBack)
     {
         _monitor = monitor;
         _cursorBack = cursorBack;
-        _device = CreateSyntheticPointerDevice(PtTouch, 10, 1); // 1: con il riscontro visivo standard
+        _device = CreateSyntheticPointerDevice(PtTouch, 10, 1); // 1: with the standard visual feedback
         if (_device == IntPtr.Zero) Console.WriteLine($"Touch unavailable: error {Marshal.GetLastWin32Error()}");
         _timer = new Timer(_ =>
         {
@@ -142,10 +142,10 @@ public sealed class Input : IDisposable
     {
         lock (_lock)
         {
-            // la posizione del monitor può cambiare da Impostazioni: si rilegge a ogni nuovo tocco
+            // the monitor position can change from Settings: read again at every new touch
             if (touch.State == TouchState.Down && _monitor() is { } bounds) _bounds = bounds;
             if (_bounds.IsEmpty) return;
-            // Windows sposta il cursore anche con il touch
+            // Windows moves the cursor with touch too
             if (touch.State == TouchState.Down && !_contacts.FingersDown && GetCursorPos(out var cursor)) _home.Save(cursor);
             Send(_contacts.Handle(touch, _bounds));
         }
@@ -163,13 +163,13 @@ public sealed class Input : IDisposable
         if (_device != IntPtr.Zero) DestroySyntheticPointerDevice(_device);
     }
 
-    /// <summary>Windows rifiuta l'iniezione se la dimensione non è la sua.</summary>
+    /// <summary>Windows rejects the injection if the size is not its own.</summary>
     public static int StructSize => Marshal.SizeOf<PointerTypeInfo>();
 
     void Send(IReadOnlyList<Contact[]> frames)
     {
         if (frames.Count == 0 || _device == IntPtr.Zero) return;
-        // le coordinate partono dall'angolo del desktop virtuale (metriche 76 e 77), non dal monitor principale
+        // coordinates start at the corner of the virtual desktop (metrics 76 and 77), not of the primary monitor
         var origin = new Point(GetSystemMetrics(76), GetSystemMetrics(77));
         foreach (var frame in frames)
         {
@@ -187,7 +187,7 @@ public sealed class Input : IDisposable
                     },
                 },
             }).ToArray();
-            // si segnala solo il rifiuto di un dito nuovo: le ripetizioni riempirebbero il log
+            // only the rejection of a new finger is reported: repeats would fill the log
             if (!InjectSyntheticPointerInput(_device, infos, (uint)infos.Length) && frame.Any(c => c.Flags == 0x10006))
                 Console.WriteLine($"Touch rejected by Windows: error {Marshal.GetLastWin32Error()}");
         }
@@ -195,7 +195,7 @@ public sealed class Input : IDisposable
 
     const uint PtTouch = 2;
 
-    // POINTER_TYPE_INFO, POINTER_TOUCH_INFO e POINTER_INFO di winuser.h
+    // POINTER_TYPE_INFO, POINTER_TOUCH_INFO and POINTER_INFO from winuser.h
     [StructLayout(LayoutKind.Sequential)]
     struct PointerTypeInfo
     {
@@ -229,6 +229,6 @@ public sealed class Input : IDisposable
     [DllImport("user32.dll", SetLastError = true)] static extern bool InjectSyntheticPointerInput(IntPtr device, PointerTypeInfo[] info, uint count);
     [DllImport("user32.dll")] static extern void DestroySyntheticPointerDevice(IntPtr device);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
-    [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point); // Point ha il layout di POINT
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point); // Point has the layout of POINT
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
 }

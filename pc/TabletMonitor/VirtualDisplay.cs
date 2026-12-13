@@ -12,19 +12,19 @@ public static class VirtualDisplay
     const string SettingsPath = @"C:\VirtualDisplayDriver\vdd_settings.xml";
 
     /// <summary>
-    /// Attacca il monitor virtuale al desktop alla risoluzione chiesta, a destra degli altri.
-    /// Se è già attaccato lo lascia com'è, così restano le modifiche fatte da Impostazioni.
+    /// Attaches the virtual monitor to the desktop at the requested resolution, to the right of the others.
+    /// If it is already attached it is left as is, so changes made from Settings stay.
     /// </summary>
     public static MonitorInfo Enable(int width, int height, int fps, Point? preferred = null)
     {
         width &= ~1;
         height &= ~1;
         var device = Find() ?? throw new InvalidOperationException(
-            "Virtual monitor not installed: run scripts\\installa-driver.ps1 as administrator");
+            "Virtual monitor not installed: run scripts\\install-driver.ps1 as administrator");
         bool apply = !device.Attached;
         if (apply)
         {
-            // la copia originale sta in Program Files, dove scrive solo un amministratore
+            // the original copy is in Program Files, where only an administrator writes
             bool restored = RestoreSettings(SettingsPath, Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"TabletMonitor\driver\vdd\vdd_settings.xml"));
             var xml = File.ReadAllText(SettingsPath);
@@ -33,7 +33,7 @@ public static class VirtualDisplay
             if (restored || updated != xml) Reload();
         }
 
-        // dopo un ricaricamento il driver impiega un po' a ripresentarsi, con un nome anche diverso
+        // after a reload the driver takes a while to show up again, possibly with a different name
         for (int attempt = 0; attempt < 40; attempt++, Thread.Sleep(250))
         {
             if (Find() is not { } d) continue;
@@ -49,23 +49,23 @@ public static class VirtualDisplay
         throw new InvalidOperationException($"The virtual monitor does not accept {width}x{height}@{fps}");
     }
 
-    /// <summary>Se manca la configurazione del driver la ricopia dall'originale; true se l'ha ricreata.</summary>
+    /// <summary>If the driver configuration is missing it copies it from the original; true if recreated.</summary>
     public static bool RestoreSettings(string path, string original)
     {
         if (File.Exists(path)) return false;
         if (!File.Exists(original))
-            throw new InvalidOperationException("Virtual monitor configuration is missing: run scripts\\installa-driver.ps1");
+            throw new InvalidOperationException("Virtual monitor configuration is missing: run scripts\\install-driver.ps1");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.Copy(original, path);
         Console.WriteLine($"Recreated {path}");
         return true;
     }
 
-    /// <summary>Dove si trova ora il monitor virtuale; null se non è attaccato.</summary>
+    /// <summary>Where the virtual monitor is now; null if not attached.</summary>
     public static Point? Position() =>
         Find() is { Attached: true } d && Monitors.List().Find(m => m.Name == d.Name) is { } m ? new Point(m.X, m.Y) : null;
 
-    /// <summary>Stacca il monitor virtuale dal desktop, così le finestre tornano sugli altri.</summary>
+    /// <summary>Detaches the virtual monitor from the desktop, so the windows go back to the others.</summary>
     public static void Disable()
     {
         if (Find() is { Attached: true } d) SetMode(d.Name, default, 0, 0, 0);
@@ -84,14 +84,14 @@ public static class VirtualDisplay
         var mode = new DevMode
         {
             Size = (ushort)Marshal.SizeOf<DevMode>(),
-            Fields = 0x20 | 0x80000 | 0x100000 | (fps > 0 ? 0x400000u : 0), // posizione, larghezza, altezza, frequenza
+            Fields = 0x20 | 0x80000 | 0x100000 | (fps > 0 ? 0x400000u : 0), // position, width, height, frequency
             X = position.X,
             Y = position.Y,
             Width = (uint)width,
             Height = (uint)height,
             Frequency = (uint)fps,
         };
-        // salva nel registro senza applicare, poi applica: serve per attaccare e staccare
+        // saves to the registry without applying, then applies: needed to attach and detach
         return ChangeDisplaySettingsEx(name, ref mode, 0, 0x1 | 0x10000000, 0) == 0
             && ChangeDisplaySettingsEx(null, 0, 0, 0, 0) == 0;
     }
@@ -105,7 +105,7 @@ public static class VirtualDisplay
         Thread.Sleep(1000);
     }
 
-    /// <summary>Contenuto di vdd_settings.xml con la risoluzione richiesta; invariato se c'è già.</summary>
+    /// <summary>Content of vdd_settings.xml with the requested resolution; unchanged if already there.</summary>
     public static string AddResolution(string xml, int width, int height, int fps)
     {
         var doc = XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
@@ -124,7 +124,7 @@ public static class VirtualDisplay
         return doc.Declaration is null ? doc.ToString() : $"{doc.Declaration}\n{doc}";
     }
 
-    /// <summary>Alla destra del monitor più a destra, allineato al suo bordo alto.</summary>
+    /// <summary>To the right of the rightmost monitor, aligned with its top edge.</summary>
     public static Point DefaultPosition(IReadOnlyList<Rectangle> monitors)
     {
         var last = monitors.MaxBy(m => m.Right);
@@ -142,7 +142,7 @@ public static class VirtualDisplay
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
     }
 
-    /// <summary>DEVMODEW; i campi non usati servono solo per la dimensione (220 byte).</summary>
+    /// <summary>DEVMODEW; unused fields are only there for the size (220 bytes).</summary>
     [StructLayout(LayoutKind.Explicit, Size = 220)]
     struct DevMode
     {

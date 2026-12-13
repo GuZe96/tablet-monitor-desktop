@@ -2,7 +2,7 @@ namespace TabletMonitor;
 
 public static class H264
 {
-    /// <summary>Riduce (mai ingrandisce) entro i limiti, con le proporzioni originali e lati pari.</summary>
+    /// <summary>Shrinks (never enlarges) within the limits, keeping the aspect ratio and even sides.</summary>
     public static (int, int) FitSize(int w, int h, int maxW, int maxH)
     {
         if (w > maxW || h > maxH)
@@ -10,14 +10,14 @@ public static class H264
         return (w & ~1, h & ~1);
     }
 
-    /// <summary>SPS e PPS (NAL 7 e 8) di un access unit Annex B, con start code a 4 byte.</summary>
+    /// <summary>SPS and PPS (NAL 7 and 8) of an Annex B access unit, with 4-byte start codes.</summary>
     public static byte[] ParameterSets(ReadOnlySpan<byte> au)
     {
         var result = new List<byte>();
         int i = Next(au, 0);
         while (i >= 0)
         {
-            int start = i + 3; // dopo 00 00 01
+            int start = i + 3; // after 00 00 01
             int next = Next(au, start);
             int end = next < 0 ? au.Length : next > start && au[next - 1] == 0 ? next - 1 : next;
             if (end > start && (au[start] & 0x1F) is 7 or 8)

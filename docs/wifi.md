@@ -5,7 +5,7 @@
 1. PC and tablet on the same network.
 2. On the tablet: Settings > Developer options > **Wireless debugging**, on. Accept "Always allow on this network".
 3. **Pair device with pairing code**, leaving the box open.
-4. On the PC: icon next to the clock > Settings (or `scripts\abbina-wifi.ps1`), then enter the address and code from the box.
+4. On the PC: icon next to the clock > Settings (or `scripts\pair-wifi.ps1`), then enter the address and code from the box.
 
 ## Use
 

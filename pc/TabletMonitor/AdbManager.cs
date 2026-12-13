@@ -8,21 +8,21 @@ public record AdbDevice(string Serial, bool Usb, string State);
 public enum LinkState { Searching, Usb, Wifi }
 
 /// <summary>
-/// Tiene il tablet collegato: sceglie il dispositivo (USB prima del Wi-Fi), apre il tunnel
-/// <c>adb reverse</c> e avvia l'app.
+/// Keeps the tablet connected: picks the device (USB before Wi-Fi), opens the
+/// <c>adb reverse</c> tunnel and starts the app.
 /// </summary>
 public sealed class AdbManager(
     Func<string[], Task<(bool Ok, string Output)>> adb, string token, int pcPort,
     string? savedAddress, Action<string> saveAddress)
 {
     const string Package = "it.tabletmonitor";
-    const string TabletPort = "tcp:29500"; // fissa nell'app
+    const string TabletPort = "tcp:29500"; // fixed in the app
 
     string? _current;
     LinkState _state = LinkState.Searching;
 
     public event Action<LinkState>? StateChanged;
-    /// <summary>Si è passati a un altro collegamento: la sessione aperta sul vecchio va chiusa.</summary>
+    /// <summary>Switched to another link: the session opened on the old one must be closed.</summary>
     public event Action? Switched;
 
     public static IReadOnlyList<AdbDevice> ParseDevices(string output) =>
@@ -31,7 +31,7 @@ public sealed class AdbManager(
         .Where(p => p.Length >= 2 && p[0] != "List" && !p[0].StartsWith('*') && !p[0].StartsWith("emulator-"))
         .Select(p => new AdbDevice(p[0], !p[0].Contains(':') && !p[0].Contains("_adb-tls"), p[1]))];
 
-    /// <summary>I dispositivi pronti, dal migliore: USB, poi quello già in uso, poi gli altri.</summary>
+    /// <summary>The ready devices, best first: USB, then the one already in use, then the others.</summary>
     static IEnumerable<AdbDevice> Ranked(IReadOnlyList<AdbDevice> devices, string? current) =>
         devices.Where(d => d.State == "device").OrderByDescending(d => d.Usb).ThenByDescending(d => d.Serial == current);
 
@@ -54,7 +54,7 @@ public sealed class AdbManager(
         AdbDevice? pick = null;
         foreach (var d in Ranked(devices, _current))
         {
-            // solo un dispositivo con la nostra app: non si tocca un telefono collegato per caso
+            // only a device with our app: a phone plugged in by chance is left alone
             if (d.Serial == _current || (await adb(["-s", d.Serial, "shell", "pm", "path", Package])).Output.Contains("package:"))
             {
                 pick = d;
@@ -92,7 +92,7 @@ public sealed class AdbManager(
         if (switched) Switched?.Invoke();
     }
 
-    /// <summary>Nessun dispositivo: cerca il debug wireless in rete, poi l'ultimo indirizzo usato.</summary>
+    /// <summary>No device: looks for wireless debugging on the network, then the last address used.</summary>
     async Task Reconnect()
     {
         var found = Regex.Matches((await adb(["mdns", "services"])).Output, @"_adb-tls-connect\._tcp\.?\s+(\S+:\d+)")
@@ -101,7 +101,7 @@ public sealed class AdbManager(
             await adb(["connect", address]);
     }
 
-    /// <summary>ip:porta di un dispositivo Wi-Fi; quelli trovati con mdns hanno per seriale il nome del servizio.</summary>
+    /// <summary>ip:port of a Wi-Fi device; those found through mdns have the service name as serial.</summary>
     async Task<string?> Address(string serial)
     {
         if (serial.Contains(':')) return serial;
@@ -118,7 +118,7 @@ public sealed class AdbManager(
         StateChanged?.Invoke(state);
     }
 
-    /// <summary>L'adb.exe accanto al programma, o quello dell'SDK Android.</summary>
+    /// <summary>The adb.exe next to the program, or the one of the Android SDK.</summary>
     public static string? FindAdb() => new[]
     {
         Path.Combine(AppContext.BaseDirectory, "adb.exe"),
@@ -126,8 +126,8 @@ public sealed class AdbManager(
     }.FirstOrDefault(File.Exists);
 
     /// <summary>
-    /// L'exe in un file solo estrae adb in una cartella che cambia a ogni versione, e Windows ridomanda
-    /// il permesso di rete: si usa una copia in un posto fisso. Se è in uso resta quella di prima.
+    /// The single-file exe extracts adb into a folder that changes with every version, and Windows asks again
+    /// for network permission: a copy in a fixed place is used. If it is in use the previous one stays.
     /// </summary>
     public static string CopyAdb(string exe, string folder)
     {
@@ -142,10 +142,10 @@ public sealed class AdbManager(
         return File.Exists(copy) ? copy : exe;
     }
 
-    /// <summary>Esegue adb; oltre il limite di tempo lo chiude e riferisce il fallimento.</summary>
+    /// <summary>Runs adb; past the time limit it kills it and reports the failure.</summary>
     public static async Task<(bool Ok, string Output)> Run(string exe, string[] args)
     {
-        // senza CreateNoWindow, avviati in sottofondo (senza console) ogni adb apre una finestra
+        // without CreateNoWindow, when started in the background (no console) every adb opens a window
         var info = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         using var process = Process.Start(info)!;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -163,7 +163,7 @@ public sealed class AdbManager(
         }
     }
 
-    /// <summary>Avvia il demone senza redirigere l'uscita: erediterebbe i canali e le letture non finirebbero.</summary>
+    /// <summary>Starts the daemon without redirecting its output: it would inherit the pipes and reads would never end.</summary>
     public static void StartDaemon(string exe)
     {
         using var process = Process.Start(new ProcessStartInfo(exe, ["start-server"]) { UseShellExecute = false, CreateNoWindow = true })!;

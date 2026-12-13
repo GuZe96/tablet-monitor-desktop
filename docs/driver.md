@@ -1,6 +1,6 @@
 # Virtual monitor driver
 
-Installed on 2026-12-12 with `scripts\installa-driver.ps1` (as administrator), removed with `scripts\rimuovi-driver.ps1`.
+Installed on 2026-12-12 with `scripts\install-driver.ps1` (as administrator), removed with `scripts\remove-driver.ps1`.
 
 | Item | Value |
 |---|---|

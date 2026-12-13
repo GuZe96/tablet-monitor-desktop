@@ -2,10 +2,10 @@
 using TabletMonitor;
 using Vortice.MediaFoundation;
 
-// senza --monitor trasmette il monitor virtuale, alla risoluzione del tablet
-// uso: TabletMonitor [--monitor N] [--port P] [--bitrate Mbit] [--software] [--background] | --list | --off | --no-adb | --token | --record file.h264 [--seconds S]
-// lanciato da un terminale scrive lì; con un doppio clic o all'avvio di Windows scrive nel file di log
-// con un doppio clic l'uscita non c'è (handle 0), ma .NET la considera comunque rediretta
+// without --monitor it streams the virtual monitor, at the tablet resolution
+// usage: TabletMonitor [--monitor N] [--port P] [--bitrate Mbit] [--software] [--background] | --list | --off | --no-adb | --token | --record file.h264 [--seconds S]
+// started from a terminal it writes there; with a double-click or at Windows start it writes to the log file
+// with a double-click there is no output (handle 0), but .NET still considers it redirected
 bool console = AttachConsole(-1) || GetStdHandle(-11) != 0 && Console.IsOutputRedirected;
 bool toLog = args.Contains("--background") || (args.Length == 0 && !console);
 
@@ -48,7 +48,7 @@ if (monitor < 0 || monitor >= monitors.Count)
 }
 
 bool record = Arg("--record") is not null;
-// due programmi insieme si contenderebbero porta e monitor
+// two programs together would fight over port and monitor
 using var single = new Mutex(true, @"Local\TabletMonitor", out bool first);
 if (!record && !first)
 {
@@ -60,7 +60,7 @@ if (toLog)
 {
     var log = TextWriter.Synchronized(new StreamWriter(Path.Combine(DataFolder(), "log.txt")) { AutoFlush = true });
     Console.SetOut(log);
-    // senza finestra un errore che chiude il programma andrebbe perso
+    // without a window an error that closes the program would be lost
     AppDomain.CurrentDomain.UnhandledException += (_, e) => log.WriteLine(e.ExceptionObject);
 }
 
@@ -95,7 +95,7 @@ if (Arg("--record") is { } path)
 }
 
 var server = new StreamServer(IntArg("--port", 29500), LoadToken(), source);
-// il monitor virtuale compare solo quando il tablet si collega
+// the virtual monitor appears only when the tablet connects
 if (virtualMonitor) VirtualDisplay.Disable();
 server.ClientConnected += h => Console.WriteLine($"Tablet connected: {h.Width}x{h.Height} {h.Fps} Hz");
 using var tray = new Tray(settingsPath, cts.Cancel);
@@ -105,7 +105,7 @@ server.ClientConnected += _ => tray.Status($"connected {linkName}");
 server.ClientDisconnected += () => tray.Status("waiting for the tablet");
 server.StartFailed += tray.Status;
 Console.WriteLine($"Waiting for the tablet on port {server.Port} (Ctrl+C to quit)");
-// il touch va sul monitor trasmesso, dovunque sia ora
+// touch goes to the streamed monitor, wherever it is now
 using var input = new Input(() => Monitors.List().Find(m => m.Name == source.MonitorName) is { } m
     ? new System.Drawing.Rectangle(m.X, m.Y, m.Width, m.Height) : null, source.Refresh);
 server.Touched += input.Handle;
@@ -116,7 +116,7 @@ if (!args.Contains("--no-adb"))
 {
     if (AdbManager.FindAdb() is { } exe)
     {
-        // in un file solo i contenuti stanno in una cartella diversa da quella del programma
+        // in a single file the contents live in a folder other than the program's
         if (Path.GetDirectoryName(Environment.ProcessPath) != Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))
             exe = AdbManager.CopyAdb(exe, Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"TabletMonitor\adb"));
@@ -146,7 +146,7 @@ while (!run.IsCompleted)
 }
 await run;
 await link;
-// shortcut: chiudendo la finestra invece di Ctrl+C o "Esci" il monitor resta acceso (si spegne con --off)
+// shortcut: closing the window instead of Ctrl+C or "Exit" leaves the monitor on (turn it off with --off)
 RememberPosition();
 if (virtualMonitor) VirtualDisplay.Disable();
 

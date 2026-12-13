@@ -1,13 +1,13 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Cronometro</title>
+<title>Stopwatch</title>
 <style>
   body { margin: 0; height: 100vh; display: grid; place-content: center; background: #000; color: #fff; }
   div { font: bold 18vw Consolas, monospace; }
 </style>
 <div id="t"></div>
 <script>
-  // millisecondi, ridisegnati a ogni frame: la differenza tra monitor e tablet è la latenza
+  // milliseconds, redrawn every frame: the difference between monitor and tablet is the latency
   const tick = now => {
     document.getElementById('t').textContent = (now % 100000 / 1000).toFixed(3).padStart(6, '0');
     requestAnimationFrame(tick);

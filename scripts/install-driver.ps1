@@ -1,6 +1,6 @@
 #Requires -RunAsAdministrator
 # Installs the virtual monitor: Virtual-Display-Driver (MIT), created with nefcon (MIT).
-param([string]$Log = "$env:TEMP\installa-driver.log")
+param([string]$Log = "$env:TEMP\install-driver.log")
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Start-Transcript $Log | Out-Null

@@ -1,4 +1,4 @@
-﻿# Removes everything installa.ps1 added: program, start with Windows, settings, app and driver.
+﻿# Removes everything install.ps1 added: program, start with Windows, settings, app and driver.
 $ErrorActionPreference = 'Stop'
 $dir = "$env:LOCALAPPDATA\Programs\TabletMonitor"
 
@@ -16,8 +16,8 @@ if (Test-Path "$dir\TabletMonitor.exe") {
 
 if (Test-Path "$env:ProgramFiles\TabletMonitor\driver") {
     'Removing the virtual monitor driver (needs administrator)'
-    $p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\rimuovi-driver.ps1`""
-    if ($p.ExitCode -ne 0) { Write-Warning "Driver not removed: see $env:TEMP\rimuovi-driver.log" }
+    $p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\remove-driver.ps1`""
+    if ($p.ExitCode -ne 0) { Write-Warning "Driver not removed: see $env:TEMP\remove-driver.log" }
 }
 
 foreach ($folder in $dir, "$env:APPDATA\TabletMonitor") {

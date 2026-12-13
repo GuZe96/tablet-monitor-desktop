@@ -29,7 +29,7 @@ public static class Protocol
 {
     public const int MaxPayload = 8 * 1024 * 1024;
 
-    /// <summary>null se il flusso finisce (anche a metà messaggio).</summary>
+    /// <summary>null if the stream ends (even in the middle of a message).</summary>
     public static async ValueTask<Message?> ReadAsync(Stream stream, CancellationToken ct)
     {
         var header = new byte[5];

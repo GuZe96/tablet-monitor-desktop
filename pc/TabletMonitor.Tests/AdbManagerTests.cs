@@ -7,7 +7,7 @@ public class AdbManagerTests
     const string Usb = "T20EEA000032706";
     const string Wifi = "192.168.1.20:37123";
 
-    /// <summary>adb finto: ricorda i comandi e tiene i tunnel aperti per dispositivo.</summary>
+    /// <summary>Fake adb: remembers the commands and keeps the open tunnels per device.</summary>
     class FakeAdb
     {
         public List<(string Serial, string State)> Devices = [];
@@ -49,7 +49,7 @@ public class AdbManagerTests
     }
 
     [Fact]
-    public void Legge_usb_e_wifi_e_scarta_emulatori()
+    public void Reads_usb_and_wifi_and_skips_emulators()
     {
         var devices = AdbManager.ParseDevices(
             "List of devices attached\n" +
@@ -63,7 +63,7 @@ public class AdbManagerTests
     }
 
     [Fact]
-    public void Sceglie_usb_prima_del_wifi_e_ignora_chi_non_e_pronto()
+    public void Picks_usb_before_wifi_and_ignores_devices_not_ready()
     {
         Assert.Equal(Usb, AdbManager.Select([new(Wifi, false, "device"), new(Usb, true, "device")])!.Serial);
         Assert.Equal(Wifi, AdbManager.Select([new(Usb, true, "unauthorized"), new(Wifi, false, "device")])!.Serial);
@@ -72,7 +72,7 @@ public class AdbManagerTests
     }
 
     [Fact]
-    public async Task Prepara_il_tablet_una_volta_sola()
+    public async Task Sets_up_the_tablet_only_once()
     {
         _adb.Devices = [(Usb, "device")];
         var manager = Manager();
@@ -87,13 +87,13 @@ public class AdbManagerTests
     }
 
     [Fact]
-    public async Task Passa_al_wifi_quando_si_stacca_il_cavo_e_torna_a_usb()
+    public async Task Switches_to_wifi_when_unplugged_and_back_to_usb()
     {
         _adb.Devices = [(Usb, "device"), (Wifi, "device")];
         var manager = Manager();
         await manager.TickAsync();
         _adb.Devices = [(Wifi, "device")];
-        _adb.Reversed.Clear(); // il tunnel USB muore col cavo
+        _adb.Reversed.Clear(); // the USB tunnel dies with the cable
         await manager.TickAsync();
         Assert.Contains(Wifi, _adb.Reversed);
         _adb.Devices = [(Usb, "device"), (Wifi, "device")];
@@ -106,7 +106,7 @@ public class AdbManagerTests
     }
 
     [Fact]
-    public async Task Rifa_il_tunnel_se_sparisce()
+    public async Task Reopens_the_tunnel_if_it_disappears()
     {
         _adb.Devices = [(Usb, "device")];
         var manager = Manager();
@@ -118,17 +118,17 @@ public class AdbManagerTests
     }
 
     [Fact]
-    public async Task Non_tocca_un_telefono_senza_l_app()
+    public async Task Leaves_a_phone_without_the_app_alone()
     {
-        _adb.Devices = [("TELEFONO", "device"), (Usb, "device")];
-        _adb.WithoutApp.Add("TELEFONO");
+        _adb.Devices = [("PHONE", "device"), (Usb, "device")];
+        _adb.WithoutApp.Add("PHONE");
         await Manager().TickAsync();
         Assert.Equal([Usb], _adb.Reversed);
-        Assert.Equal(0, _adb.Starts("TELEFONO"));
+        Assert.Equal(0, _adb.Starts("PHONE"));
     }
 
     [Fact]
-    public async Task Ricorda_l_indirizzo_del_tablet_trovato_con_mdns()
+    public async Task Remembers_the_address_of_a_tablet_found_with_mdns()
     {
         var serial = $"adb-{Usb}-abc._adb-tls-connect._tcp";
         _adb.Devices = [(serial, "device")];
@@ -138,12 +138,12 @@ public class AdbManagerTests
     }
 
     [Fact]
-    public async Task Senza_dispositivi_cerca_in_rete_e_prova_l_ultimo_indirizzo()
+    public async Task Without_devices_searches_the_network_and_tries_the_last_address()
     {
         _saved = "10.0.0.9:5555";
         _adb.Mdns += $"adb-{Usb}-abc\t_adb-tls-connect._tcp\t{Wifi}\nadb-{Usb}-abc\t_adb-tls-pairing._tcp\t192.168.1.20:40000\n";
         await Manager().TickAsync();
         Assert.Equal([$"connect {Wifi}", "connect 10.0.0.9:5555"], _adb.Calls.Where(c => c.StartsWith("connect")));
-        Assert.Empty(_states); // si parte già in ricerca
+        Assert.Empty(_states); // it already starts out searching
     }
 }

@@ -32,7 +32,7 @@ public static class Monitors
         return result;
     }
 
-    /// <summary>Device D3D11 sull'adattatore che pilota il monitor.</summary>
+    /// <summary>D3D11 device on the adapter that drives the monitor.</summary>
     public static ID3D11Device CreateDevice(MonitorInfo monitor)
     {
         using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
@@ -44,7 +44,7 @@ public static class Monitors
                     DeviceCreationFlags.BgraSupport | DeviceCreationFlags.VideoSupport,
                     [FeatureLevel.Level_11_1, FeatureLevel.Level_11_0], out ID3D11Device? device).CheckError();
                 using var mt = device!.QueryInterface<ID3D11Multithread>();
-                mt.SetMultithreadProtected(true); // cattura, conversione ed encoder usano thread diversi
+                mt.SetMultithreadProtected(true); // capture, conversion and encoder use different threads
                 return device;
             }
         throw new InvalidOperationException($"Adapter for {monitor.Name} not found");
@@ -52,8 +52,8 @@ public static class Monitors
 }
 
 /// <summary>
-/// Cattura un monitor con Windows.Graphics.Capture, puntatore incluso, al massimo a <c>fps</c>.
-/// L'ultima immagine non va mai persa: se arriva troppo presto viene consegnata alla scadenza.
+/// Captures a monitor with Windows.Graphics.Capture, pointer included, at most at <c>fps</c>.
+/// The last image is never lost: if it arrives too early it is delivered when due.
 /// </summary>
 public sealed class Capture : IDisposable
 {
@@ -74,7 +74,7 @@ public sealed class Capture : IDisposable
 
     public event Action<ID3D11Texture2D, long>? Frame;
 
-    /// <summary>Monitor scollegato o risoluzione cambiata: la cattura va ricreata.</summary>
+    /// <summary>Monitor unplugged or resolution changed: the capture must be recreated.</summary>
     public event Action? Lost;
 
     public static long NowUs() => Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1_000_000);
@@ -83,7 +83,7 @@ public sealed class Capture : IDisposable
     {
         _device = device;
         _monitor = monitor;
-        _interval = 1_000_000 / fps - 1000; // 1 ms di tolleranza sul jitter della sorgente
+        _interval = 1_000_000 / fps - 1000; // 1 ms of tolerance for the source jitter
         using var dxgi = device.QueryInterface<IDXGIDevice>();
         Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(dxgi.NativePointer, out var ptr));
         _winrtDevice = MarshalInterface<IDirect3DDevice>.FromAbi(ptr);
@@ -152,7 +152,7 @@ public sealed class Capture : IDisposable
             if (_disposed) break;
             if (_lost)
             {
-                Task.Run(() => Lost?.Invoke()); // chi ascolta chiude la cattura: non sul nostro thread
+                Task.Run(() => Lost?.Invoke()); // the listener closes the capture: not on our thread
                 break;
             }
             long wait = last + _interval - NowUs();
@@ -168,8 +168,8 @@ public sealed class Capture : IDisposable
     }
 
     /// <summary>
-    /// Ricomincia la cattura per avere un'immagine nuova: quando il cursore lascia il monitor non ne arriva
-    /// una da sola, e sul tablet resterebbe la freccia.
+    /// Restarts the capture to get a fresh image: when the cursor leaves the monitor none arrives
+    /// by itself, and the arrow would stay on the tablet.
     /// </summary>
     public void Refresh()
     {
@@ -178,7 +178,7 @@ public sealed class Capture : IDisposable
             if (_disposed || _lost) return;
             Stop();
             try { Start(_monitor); }
-            catch (Exception e) // monitor sparito nel frattempo: si ricrea tutto
+            catch (Exception e) // monitor gone in the meantime: recreate everything
             {
                 Console.WriteLine($"Capture not restarted: {e.Message}");
                 _lost = true;

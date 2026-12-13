@@ -10,7 +10,7 @@ public sealed class StreamServerTests : IDisposable
     static readonly byte[] Token = Enumerable.Range(0, 16).Select(i => (byte)i).ToArray();
     static readonly byte[] Key = Convert.FromHexString("00000001674200" + "0000000168CE" + "000000016588");
 
-    /// <summary>Sorgente finta: produce un keyframe solo quando glielo chiedono, come uno schermo fermo.</summary>
+    /// <summary>Fake source: produces a keyframe only when asked, like a still screen.</summary>
     class FakeSource : IFrameSource
     {
         public int KeyframeRequests, Congestions;
@@ -60,7 +60,7 @@ public sealed class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public async Task Chi_si_collega_riceve_config_e_un_keyframe_anche_a_schermo_fermo()
+    public async Task A_new_client_gets_config_and_a_keyframe_even_on_a_still_screen()
     {
         var s = await Connect();
         var config = await Next(s);
@@ -72,7 +72,7 @@ public sealed class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public async Task Client_lento_scarta_i_frame_e_riparte_da_un_keyframe()
+    public async Task A_slow_client_drops_frames_and_resumes_from_a_keyframe()
     {
         var s = await Connect();
         await Next(s); await Next(s);
@@ -84,13 +84,13 @@ public sealed class StreamServerTests : IDisposable
             var m = await Next(s);
             seen.Add((BinaryPrimitives.ReadInt64BigEndian(m!.Payload), m.Payload[8] == 1));
         }
-        Assert.True(seen.Count < 20, $"ricevuti {seen.Count} frame: la coda non è limitata");
+        Assert.True(seen.Count < 20, $"received {seen.Count} frames: the queue is not bounded");
         Assert.True(_source.KeyframeRequests >= 2);
         Assert.True(_source.Congestions >= 1);
     }
 
     [Fact]
-    public async Task Intrusi_rifiutati_senza_disturbare_la_sessione()
+    public async Task Intruders_are_rejected_without_disturbing_the_session()
     {
         var good = await Connect();
         await Next(good); await Next(good);
@@ -101,7 +101,7 @@ public sealed class StreamServerTests : IDisposable
         var junk = new TcpClient();
         await junk.ConnectAsync(IPAddress.Loopback, _server.Port, _cts.Token);
         await junk.GetStream().WriteAsync("GET / HTTP/1.1\r\n\r\n"u8.ToArray(), _cts.Token);
-        // chiuso con dati non letti: Windows può dare EOF o reset
+        // closed with unread data: Windows may give EOF or reset
         try { Assert.Equal(0, await junk.GetStream().ReadAsync(new byte[1], _cts.Token)); }
         catch (IOException) { }
 
@@ -111,7 +111,7 @@ public sealed class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public async Task Un_nuovo_client_valido_sostituisce_il_precedente()
+    public async Task A_new_valid_client_replaces_the_previous_one()
     {
         var first = await Connect();
         await Next(first); await Next(first);
@@ -121,7 +121,7 @@ public sealed class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public async Task Se_il_monitor_cambia_la_sessione_si_chiude_cosi_il_tablet_si_ricollega()
+    public async Task If_the_monitor_changes_the_session_closes_so_the_tablet_reconnects()
     {
         var s = await Connect();
         await Next(s); await Next(s);

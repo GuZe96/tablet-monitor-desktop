@@ -16,7 +16,7 @@ public class EncoderTests
         Assert.Equal((okW, okH), H264.FitSize(w, h, maxW, maxH));
 
     [Fact]
-    public void Encoder_software_produce_un_keyframe_con_sps_e_pps()
+    public void Software_encoder_produces_a_keyframe_with_sps_and_pps()
     {
         MediaFactory.MFStartup(false).CheckError();
         using var device = Monitors.CreateDevice(Monitors.List()[0]);
@@ -28,21 +28,21 @@ public class EncoderTests
         encoder.SetBitrate(2_000_000);
         encoder.RequestKeyframe();
 
-        Assert.True(frames.Count >= 5, $"usciti {frames.Count} frame");
+        Assert.True(frames.Count >= 5, $"{frames.Count} frames came out");
         Assert.True(frames[0].Key);
         Assert.NotEmpty(H264.ParameterSets(frames[0].Data));
         Assert.True(frames[^1].Key);
     }
 
     [Fact]
-    public void Estrae_sps_e_pps_da_un_access_unit()
+    public void Extracts_sps_and_pps_from_an_access_unit()
     {
-        // AUD, SPS (start code a 3 byte), PPS, IDR
+        // AUD, SPS (3-byte start code), PPS, IDR
         var au = Convert.FromHexString("0000000109F0" + "000001674200" + "0000000168CE" + "000000016588");
         Assert.Equal("00000001674200" + "0000000168CE", Convert.ToHexString(H264.ParameterSets(au)));
     }
 
     [Fact]
-    public void Senza_sps_restituisce_vuoto() =>
+    public void Without_sps_returns_empty() =>
         Assert.Empty(H264.ParameterSets(Convert.FromHexString("000000016588")));
 }
