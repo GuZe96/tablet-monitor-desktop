@@ -24,13 +24,13 @@ public static class VirtualDisplay
         bool apply = !device.Attached;
         if (apply)
         {
+            // la copia originale sta in Program Files, dove scrive solo un amministratore
+            bool restored = RestoreSettings(SettingsPath, Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"TabletMonitor\driver\vdd\vdd_settings.xml"));
             var xml = File.ReadAllText(SettingsPath);
             var updated = AddResolution(xml, width, height, fps);
-            if (updated != xml)
-            {
-                File.WriteAllText(SettingsPath, updated);
-                Reload();
-            }
+            if (updated != xml) File.WriteAllText(SettingsPath, updated);
+            if (restored || updated != xml) Reload();
         }
 
         // dopo un ricaricamento il driver impiega un po' a ripresentarsi, con un nome anche diverso
@@ -47,6 +47,18 @@ public static class VirtualDisplay
             else if (monitors.Find(m => m.Name == d.Name) is { } monitor) return monitor;
         }
         throw new InvalidOperationException($"Il monitor virtuale non accetta {width}x{height}@{fps}");
+    }
+
+    /// <summary>Se manca la configurazione del driver la ricopia dall'originale; true se l'ha ricreata.</summary>
+    public static bool RestoreSettings(string path, string original)
+    {
+        if (File.Exists(path)) return false;
+        if (!File.Exists(original))
+            throw new InvalidOperationException("Manca la configurazione del monitor virtuale: esegui scripts\\installa-driver.ps1");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Copy(original, path);
+        Console.WriteLine($"Ricreato {path}");
+        return true;
     }
 
     /// <summary>Dove si trova ora il monitor virtuale; null se non è attaccato.</summary>

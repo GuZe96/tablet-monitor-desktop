@@ -40,7 +40,12 @@ public sealed class Tray : IDisposable
         _ready.Wait();
     }
 
-    public void Status(string text) => _ui.Post(_ => _status.Text = _icon.Text = $"Tablet Monitor: {text}", null);
+    public void Status(string text) => _ui.Post(_ =>
+    {
+        _status.Text = $"Tablet Monitor: {text}";
+        // l'icona accetta al massimo 127 caratteri
+        _icon.Text = _status.Text[..Math.Min(_status.Text.Length, 127)];
+    }, null);
 
     public void Dispose()
     {

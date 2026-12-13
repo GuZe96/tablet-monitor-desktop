@@ -38,6 +38,27 @@ public class VirtualDisplayTests
         Assert.Equal(Xml, VirtualDisplay.AddResolution(Xml, 1920, 1080, fps));
 
     [Fact]
+    public void Ricrea_la_configurazione_mancante_senza_sovrascrivere_quella_presente()
+    {
+        var root = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var original = Path.Combine(root, "originale.xml");
+            var settings = Path.Combine(root, "cartella", "vdd_settings.xml");
+            Assert.Throws<InvalidOperationException>(() => VirtualDisplay.RestoreSettings(settings, original));
+
+            File.WriteAllText(original, Xml);
+            Assert.True(VirtualDisplay.RestoreSettings(settings, original));
+            Assert.Equal(Xml, File.ReadAllText(settings));
+
+            File.WriteAllText(settings, "modificato");
+            Assert.False(VirtualDisplay.RestoreSettings(settings, original));
+            Assert.Equal("modificato", File.ReadAllText(settings));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void La_posizione_predefinita_e_a_destra_del_monitor_piu_a_destra() =>
         Assert.Equal(new Point(-1080, -476), VirtualDisplay.DefaultPosition(
             [new(-3000, 0, 800, 600), new(-2160, -476, 1080, 1920)]));

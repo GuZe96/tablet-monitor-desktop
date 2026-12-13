@@ -52,6 +52,7 @@ Menu dell'icona > Impostazioni apre `%APPDATA%\TabletMonitor\settings.json`; val
 ## Se qualcosa non va
 
 - Senza un terminale, il programma scrive in `%APPDATA%\TabletMonitor\log.txt`.
+- Se manca `C:\VirtualDisplayDriver\vdd_settings.xml`, il programma lo ricrea dalla copia del driver.
 - Monitor virtuale rimasto acceso: `TabletMonitor.exe --off`.
 - Per provare senza installare: `scripts\prova.ps1`.
 

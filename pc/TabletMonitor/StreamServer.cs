@@ -37,6 +37,8 @@ public sealed class StreamServer
     public event Action<Touch>? Touched;
     /// <summary>La sessione è finita: chi inietta il touch deve rilasciare i pulsanti.</summary>
     public event Action? ClientDisconnected;
+    /// <summary>La trasmissione non è partita: il motivo, da mostrare all'utente.</summary>
+    public event Action<string>? StartFailed;
     public double RoundTripMs { get; private set; }
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
@@ -164,6 +166,7 @@ public sealed class StreamServer
         var stream = client.GetStream();
         var ct = cts.Token;
         bool started = false;
+        string? failure = null;
         try
         {
             var config = _source.Start(hello);
@@ -242,6 +245,7 @@ public sealed class StreamServer
         catch (Exception e)
         {
             Console.WriteLine($"Sessione chiusa: {e.Message}");
+            if (!started) failure = e.Message;
         }
         finally
         {
@@ -251,6 +255,7 @@ public sealed class StreamServer
             if (started) _source.Stop();
             client.Dispose();
             ClientDisconnected?.Invoke();
+            if (failure != null) StartFailed?.Invoke(failure);
         }
     }
 }

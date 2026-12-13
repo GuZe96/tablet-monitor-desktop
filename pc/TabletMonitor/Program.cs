@@ -5,7 +5,8 @@ using Vortice.MediaFoundation;
 // senza --monitor trasmette il monitor virtuale, alla risoluzione del tablet
 // uso: TabletMonitor [--monitor N] [--port P] [--bitrate Mbit] [--software] [--background] | --list | --off | --no-adb | --token | --record file.h264 [--seconds S]
 // lanciato da un terminale scrive lì; con un doppio clic o all'avvio di Windows scrive nel file di log
-bool console = AttachConsole(-1) || Console.IsOutputRedirected;
+// con un doppio clic l'uscita non c'è (handle 0), ma .NET la considera comunque rediretta
+bool console = AttachConsole(-1) || GetStdHandle(-11) != 0 && Console.IsOutputRedirected;
 bool toLog = args.Contains("--background") || (args.Length == 0 && !console);
 
 string? Arg(string name)
@@ -102,6 +103,7 @@ tray.Status("cerco il tablet");
 var linkName = "";
 server.ClientConnected += _ => tray.Status($"collegato {linkName}");
 server.ClientDisconnected += () => tray.Status("in attesa del tablet");
+server.StartFailed += tray.Status;
 Console.WriteLine($"In attesa del tablet sulla porta {server.Port} (Ctrl+C per uscire)");
 // il touch va sul monitor trasmesso, dovunque sia ora
 using var input = new Input(() => Monitors.List().Find(m => m.Name == source.MonitorName) is { } m
@@ -157,6 +159,9 @@ static string DataFolder()
 
 [System.Runtime.InteropServices.DllImport("kernel32.dll")]
 static extern bool AttachConsole(int process);
+
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+static extern nint GetStdHandle(int handle);
 
 static byte[] LoadToken()
 {
