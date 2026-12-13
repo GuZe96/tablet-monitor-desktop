@@ -16,9 +16,9 @@ stays inside your network.
 
 **Beta:** tested so far on one PC and one tablet. If something does not work, please open an issue.
 
-If you find it useful and want to pay me a coffee:
+If you find it useful, you can buy me a coffee:
 
-[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/guze96)
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/guze96)
 
 ## What you need
 
