@@ -40,7 +40,7 @@ Il touch non agisce sulle finestre aperte come amministratore: Windows lo impedi
 
 ## Impostazioni
 
-Menu dell'icona > Impostazioni apre `%APPDATA%\TabletMonitor\settings.json`; vale dal prossimo avvio.
+Menu dell'icona > Impostazioni apre una finestra, da cui si abbina e si collega anche il tablet in Wi-Fi. Le impostazioni valgono dal prossimo avvio; i valori stanno in `%APPDATA%\TabletMonitor\settings.json`.
 
 | Voce | Significato | Predefinito |
 |---|---|---|

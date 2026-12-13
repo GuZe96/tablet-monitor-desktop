@@ -86,8 +86,8 @@ public sealed class AdbManager(
         }
 
         _current = pick.Serial;
-        if (!pick.Usb && pick.Serial.Contains(':') && pick.Serial != savedAddress)
-            saveAddress(savedAddress = pick.Serial);
+        if (changed && !pick.Usb && await Address(pick.Serial) is { } found && found != savedAddress)
+            saveAddress(savedAddress = found);
         SetState(pick.Usb ? LinkState.Usb : LinkState.Wifi);
         if (switched) Switched?.Invoke();
     }
@@ -99,6 +99,16 @@ public sealed class AdbManager(
             .Select(m => m.Groups[1].Value);
         foreach (var address in found.Append(savedAddress).OfType<string>().Distinct().ToArray())
             await adb(["connect", address]);
+    }
+
+    /// <summary>ip:porta di un dispositivo Wi-Fi; quelli trovati con mdns hanno per seriale il nome del servizio.</summary>
+    async Task<string?> Address(string serial)
+    {
+        if (serial.Contains(':')) return serial;
+        var name = serial.Split('.')[0];
+        var match = Regex.Match((await adb(["mdns", "services"])).Output,
+            $@"{Regex.Escape(name)}\s+_adb-tls-connect\._tcp\.?\s+(\S+:\d+)");
+        return match.Success ? match.Groups[1].Value : null;
     }
 
     void SetState(LinkState state)
@@ -114,6 +124,23 @@ public sealed class AdbManager(
         Path.Combine(AppContext.BaseDirectory, "adb.exe"),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Android\Sdk\platform-tools\adb.exe"),
     }.FirstOrDefault(File.Exists);
+
+    /// <summary>
+    /// L'exe in un file solo estrae adb in una cartella che cambia a ogni versione, e Windows ridomanda
+    /// il permesso di rete: si usa una copia in un posto fisso. Se è in uso resta quella di prima.
+    /// </summary>
+    public static string CopyAdb(string exe, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        foreach (var name in new[] { "adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll" })
+        {
+            var from = Path.Combine(Path.GetDirectoryName(exe)!, name);
+            try { if (File.Exists(from)) File.Copy(from, Path.Combine(folder, name), true); }
+            catch (IOException) { }
+        }
+        var copy = Path.Combine(folder, "adb.exe");
+        return File.Exists(copy) ? copy : exe;
+    }
 
     /// <summary>Esegue adb; oltre il limite di tempo lo chiude e riferisce il fallimento.</summary>
     public static async Task<(bool Ok, string Output)> Run(string exe, string[] args)

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -13,6 +12,9 @@ public sealed class Tray : IDisposable
     NotifyIcon _icon = null!;
     ToolStripItem _status = null!;
 
+    /// <summary>Per collegare il tablet dalla finestra delle impostazioni.</summary>
+    public Func<string[], Task<(bool Ok, string Output)>>? Adb { get; set; }
+
     public Tray(string settingsPath, Action quit)
     {
         _thread = new Thread(() =>
@@ -21,10 +23,11 @@ public sealed class Tray : IDisposable
             _status = menu.Items.Add("Avvio…");
             _status.Enabled = false;
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Impostazioni (valgono dal prossimo avvio)", null, (_, _) =>
+            SettingsForm? form = null;
+            menu.Items.Add("Impostazioni", null, (_, _) =>
             {
-                if (!File.Exists(settingsPath)) new Settings().Save(settingsPath);
-                Process.Start("notepad.exe", [settingsPath]);
+                if (form is { IsDisposed: false }) { form.Activate(); return; }
+                using (form = new SettingsForm(settingsPath, Adb)) form.ShowDialog();
             });
             menu.Items.Add("Esci", null, (_, _) => quit());
             _icon = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Tablet Monitor", ContextMenuStrip = menu, Visible = true };

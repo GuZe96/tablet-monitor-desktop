@@ -116,9 +116,14 @@ if (!args.Contains("--no-adb"))
 {
     if (AdbManager.FindAdb() is { } exe)
     {
+        // in un file solo i contenuti stanno in una cartella diversa da quella del programma
+        if (Path.GetDirectoryName(Environment.ProcessPath) != Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))
+            exe = AdbManager.CopyAdb(exe, Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"TabletMonitor\adb"));
         AdbManager.StartDaemon(exe);
         var addressFile = Path.Combine(DataFolder(), "wifi.txt");
-        var adb = new AdbManager(a => AdbManager.Run(exe, a), Convert.ToHexString(LoadToken()), server.Port,
+        tray.Adb = a => AdbManager.Run(exe, a);
+        var adb = new AdbManager(tray.Adb, Convert.ToHexString(LoadToken()), server.Port,
             File.Exists(addressFile) ? File.ReadAllText(addressFile).Trim() : null,
             address => File.WriteAllText(addressFile, address));
         adb.StateChanged += state =>

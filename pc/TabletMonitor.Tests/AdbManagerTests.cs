@@ -128,6 +128,16 @@ public class AdbManagerTests
     }
 
     [Fact]
+    public async Task Ricorda_l_indirizzo_del_tablet_trovato_con_mdns()
+    {
+        var serial = $"adb-{Usb}-abc._adb-tls-connect._tcp";
+        _adb.Devices = [(serial, "device")];
+        _adb.Mdns += $"adb-{Usb}-abc\t_adb-tls-connect._tcp\t{Wifi}\n";
+        await Manager().TickAsync();
+        Assert.Equal(Wifi, _saved);
+    }
+
+    [Fact]
     public async Task Senza_dispositivi_cerca_in_rete_e_prova_l_ultimo_indirizzo()
     {
         _saved = "10.0.0.9:5555";
