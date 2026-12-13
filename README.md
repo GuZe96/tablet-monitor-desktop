@@ -25,13 +25,12 @@ If you find it useful and want to support the project:
 - A PC with Windows 11.
 - A tablet with Android 11 or later.
 - A USB cable to connect them, or both on the same Wi-Fi network.
-- Three files:
+- Two files:
 
 | File | Where to find it |
 |---|---|
 | `TabletMonitor.exe` | [releases of this repository](https://github.com/GuZe96/tablet-monitor-desktop/releases/latest) |
 | `TabletMonitor.apk` | [releases of the Android app](https://github.com/GuZe96/tablet-monitor-android/releases/latest) |
-| `install-driver.ps1` | [releases of this repository](https://github.com/GuZe96/tablet-monitor-desktop/releases/latest) |
 
 ## Installation
 
@@ -50,11 +49,11 @@ You only do this once.
 This is the component that makes Windows believe it has one more screen.
 
 1. Open the Start menu, search for **PowerShell**, choose **Run as administrator**.
-2. Paste this command and press Enter. It runs the `install-driver.ps1` file you saved in your Downloads folder
-   (if you saved it somewhere else, change the path between the quotes):
+2. Paste this command and press Enter. You do not need to download anything first: it downloads
+   [`install-driver.ps1`](scripts/install-driver.ps1) from this repository to a temporary folder and runs it.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\install-driver.ps1"
+$f="$env:TEMP\install-driver.ps1"; irm https://raw.githubusercontent.com/GuZe96/tablet-monitor-desktop/main/scripts/install-driver.ps1 -OutFile $f; powershell -ExecutionPolicy Bypass -File $f
 ```
 
 At the end you should see `INSTALLATION COMPLETE`. If you also see `RESTART REQUIRED`, restart the PC.
