@@ -22,9 +22,7 @@ If you find it useful and want to support the project:
 |---|---|
 | `TabletMonitor.exe` | [releases of this repository](https://github.com/GuZe96/tablet-monitor-desktop/releases/latest) |
 | `TabletMonitor.apk` | [releases of the Android app](https://github.com/GuZe96/tablet-monitor-android/releases/latest) |
-| `install-driver.ps1` | [scripts](scripts) folder |
-
-The repositories are private: if someone else needs this guide, send them the three files.
+| `install-driver.ps1` | [releases of this repository](https://github.com/GuZe96/tablet-monitor-desktop/releases/latest) |
 
 ## Installation
 
@@ -192,3 +190,8 @@ Values are stored in `%APPDATA%\TabletMonitor\settings.json`.
 | `X`, `Y` | position on the desktop | on the right, remembered |
 | `Fps` | frames per second, 1-60 | 60 |
 | `BitrateMbit` | maximum bitrate; lowers itself if the link cannot keep up | 20 |
+
+## License
+
+[MIT](LICENSE). The program bundles `adb` from the Android SDK Platform-Tools, which has its own notices
+(`NOTICE.txt`). The virtual monitor driver and nefcon are downloaded by `install-driver.ps1` and are MIT too.
