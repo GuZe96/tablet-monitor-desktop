@@ -1,5 +1,12 @@
 # Tablet Monitor
 
+> **Tablet Monitor is two apps that only work together: install both.**
+
+| Part | Runs on | Download |
+|---|---|---|
+| **PC program** (you are here) | Windows 11 | [TabletMonitor.exe](https://github.com/GuZe96/tablet-monitor-desktop/releases/latest) |
+| [**Tablet app**](https://github.com/GuZe96/tablet-monitor-android) | Android 11 or later | [TabletMonitor.apk](https://github.com/GuZe96/tablet-monitor-android/releases/latest) |
+
 An Android tablet as an extra Windows monitor, over USB or Wi-Fi. No accounts, no cloud, no subscriptions.
 
 The PC creates a real virtual monitor and streams its picture to the tablet, which sends your touches back:
