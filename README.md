@@ -7,6 +7,8 @@ Windows treats it as a second touchscreen, where you can drag windows, read, wri
 The program sits next to the clock, uses the cable when it is there and Wi-Fi when you unplug it, and everything
 stays inside your network.
 
+**Beta:** tested so far on one PC and one tablet. If something does not work, please open an issue.
+
 If you find it useful and want to support the project:
 
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/guze96)
