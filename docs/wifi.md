@@ -5,7 +5,7 @@
 1. PC e tablet sulla stessa rete.
 2. Sul tablet: Impostazioni > Opzioni sviluppatore > **Debug wireless**, acceso. Accettare "Consenti sempre su questa rete".
 3. **Abbina dispositivo con codice di abbinamento**, lasciando aperto il riquadro.
-4. Sul PC: `scripts\abbina-wifi.ps1`, poi inserire l'indirizzo e il codice del riquadro.
+4. Sul PC: icona vicino all'orologio > Impostazioni (oppure `scripts\abbina-wifi.ps1`), poi inserire l'indirizzo e il codice del riquadro.
 
 ## Uso
 

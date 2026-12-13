@@ -2,6 +2,8 @@
 
 Un tablet Android come monitor aggiuntivo di Windows, via USB o Wi-Fi. Niente account, cloud o abbonamenti.
 
+Per installarlo e usarlo passo per passo: [guida](docs/guida.md).
+
 ## Serve
 
 - Windows 11 con GPU che codifica H.264 (senza, si usa l'encoder software, più pesante per la CPU).
