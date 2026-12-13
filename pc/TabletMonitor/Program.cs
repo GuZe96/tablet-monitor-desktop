@@ -3,7 +3,7 @@ using TabletMonitor;
 using Vortice.MediaFoundation;
 
 // without --monitor it streams the virtual monitor, at the tablet resolution
-// usage: TabletMonitor [--monitor N] [--port P] [--bitrate Mbit] [--software] [--background] | --list | --off | --no-adb | --token | --record file.h264 [--seconds S]
+// usage: TabletMonitor [--monitor N] [--port P] [--bitrate Mbit] [--software] [--background] | --list | --off | --install-driver | --no-adb | --token | --record file.h264 [--seconds S]
 // started from a terminal it writes there; with a double-click or at Windows start it writes to the log file
 // with a double-click there is no output (handle 0), but .NET still considers it redirected
 bool console = AttachConsole(-1) || GetStdHandle(-11) != 0 && Console.IsOutputRedirected;
@@ -19,6 +19,13 @@ int IntArg(string name, int fallback) => int.TryParse(Arg(name), out var v) ? v 
 if (args.Contains("--token"))
 {
     Console.WriteLine(Convert.ToHexString(LoadToken()));
+    return;
+}
+
+// the elevated copy started by DriverInstaller.Offer
+if (args.Contains("--install-driver"))
+{
+    Environment.ExitCode = DriverInstaller.Run();
     return;
 }
 
@@ -63,6 +70,8 @@ if (toLog)
     // without a window an error that closes the program would be lost
     AppDomain.CurrentDomain.UnhandledException += (_, e) => log.WriteLine(e.ExceptionObject);
 }
+
+if (virtualMonitor && !VirtualDisplay.Installed()) DriverInstaller.Offer();
 
 var settingsPath = Path.Combine(DataFolder(), "settings.json");
 var settings = Settings.Load(settingsPath);

@@ -44,28 +44,19 @@ You only do this once.
 3. Copy `TabletMonitor.apk` to the tablet, open it and confirm the installation.
    If Android asks, allow installing from that app.
 
-### 2. Install the virtual monitor on the PC
-
-This is the component that makes Windows believe it has one more screen.
-
-1. Open the Start menu, search for **PowerShell**, choose **Run as administrator**.
-2. Paste this command and press Enter. You do not need to download anything first: it downloads
-   [`install-driver.ps1`](scripts/install-driver.ps1) from this repository to a temporary folder and runs it.
-
-```powershell
-$f="$env:TEMP\install-driver.ps1"; irm https://raw.githubusercontent.com/GuZe96/tablet-monitor-desktop/main/scripts/install-driver.ps1 -OutFile $f; powershell -ExecutionPolicy Bypass -File $f
-```
-
-At the end you should see `INSTALLATION COMPLETE`. If you also see `RESTART REQUIRED`, restart the PC.
-
-The script downloads the driver, checks its signature and integrity and creates a restore point first.
-If Windows System Protection is off it stops without installing anything: turn it on
-(search for "restore point" in the Start menu) and run it again.
-
-### 3. Start the program
+### 2. Start the program on the PC
 
 Put `TabletMonitor.exe` in any folder and double-click it.
-No window opens: an icon appears next to the clock.
+
+The first time it asks: **"The virtual monitor is not installed. Install it now?"** This is the component
+that makes Windows believe it has one more screen. Choose **Yes** and confirm the administrator request.
+When it says the virtual monitor is installed (or asks you to restart the PC), you are done.
+
+It downloads the driver, checks its signature and integrity and creates a restore point first.
+If Windows System Protection is off it stops without installing anything: turn it on
+(search for "restore point" in the Start menu) and open the program again.
+
+No window stays open: an icon appears next to the clock.
 
 - If Windows shows the SmartScreen warning, choose **More info** and then **Run anyway**.
 - If Windows asks for network permission for `adb`, allow private networks only.
@@ -171,7 +162,7 @@ from the Android app release and put it in the root folder before running the sc
     powershell -ExecutionPolicy Bypass -File scripts\portable.ps1
 
 Builds `dist\TabletMonitor.exe`: a single file, without a window, that you can copy anywhere and double-click.
-The PC must already have the virtual monitor driver and the tablet the app: `install.ps1` installs both.
+The tablet needs the app; the program offers to install the virtual monitor driver if it is missing.
 Settings stay in `%APPDATA%\TabletMonitor`.
 
 ### Uninstall
@@ -200,4 +191,4 @@ Values are stored in `%APPDATA%\TabletMonitor\settings.json`.
 ## License
 
 [MIT](LICENSE). The program bundles `adb` from the Android SDK Platform-Tools, which has its own notices
-(`NOTICE.txt`). The virtual monitor driver and nefcon are downloaded by `install-driver.ps1` and are MIT too.
+(`NOTICE.txt`). The virtual monitor driver and nefcon are downloaded by `scripts/install-driver.ps1` and are MIT too.

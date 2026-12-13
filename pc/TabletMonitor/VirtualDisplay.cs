@@ -10,6 +10,12 @@ public static class VirtualDisplay
 {
     const string AdapterName = "Virtual Display Driver";
     const string SettingsPath = @"C:\VirtualDisplayDriver\vdd_settings.xml";
+    // the original copy is in Program Files, where only an administrator writes
+    static readonly string OriginalSettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"TabletMonitor\driver\vdd\vdd_settings.xml");
+
+    /// <summary>False if the driver, or every copy of its configuration, is missing.</summary>
+    public static bool Installed() => Find() is not null && (File.Exists(SettingsPath) || File.Exists(OriginalSettingsPath));
 
     /// <summary>
     /// Attaches the virtual monitor to the desktop at the requested resolution, to the right of the others.
@@ -20,13 +26,11 @@ public static class VirtualDisplay
         width &= ~1;
         height &= ~1;
         var device = Find() ?? throw new InvalidOperationException(
-            "Virtual monitor not installed: run scripts\\install-driver.ps1 as administrator");
+            "Virtual monitor not installed: exit Tablet Monitor and open it again to install it");
         bool apply = !device.Attached;
         if (apply)
         {
-            // the original copy is in Program Files, where only an administrator writes
-            bool restored = RestoreSettings(SettingsPath, Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"TabletMonitor\driver\vdd\vdd_settings.xml"));
+            bool restored = RestoreSettings(SettingsPath, OriginalSettingsPath);
             var xml = File.ReadAllText(SettingsPath);
             var updated = AddResolution(xml, width, height, fps);
             if (updated != xml) File.WriteAllText(SettingsPath, updated);
@@ -54,7 +58,7 @@ public static class VirtualDisplay
     {
         if (File.Exists(path)) return false;
         if (!File.Exists(original))
-            throw new InvalidOperationException("Virtual monitor configuration is missing: run scripts\\install-driver.ps1");
+            throw new InvalidOperationException("Virtual monitor configuration is missing: exit Tablet Monitor and open it again to install it");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.Copy(original, path);
         Console.WriteLine($"Recreated {path}");
