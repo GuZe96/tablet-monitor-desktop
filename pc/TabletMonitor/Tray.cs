@@ -15,7 +15,7 @@ public sealed class Tray : IDisposable
     /// <summary>To connect the tablet from the settings window.</summary>
     public Func<string[], Task<(bool Ok, string Output)>>? Adb { get; set; }
 
-    public Tray(string settingsPath, Action quit)
+    public Tray(string settingsPath, Action quit, Action applied)
     {
         _thread = new Thread(() =>
         {
@@ -24,13 +24,16 @@ public sealed class Tray : IDisposable
             _status.Enabled = false;
             menu.Items.Add(new ToolStripSeparator());
             SettingsForm? form = null;
-            menu.Items.Add("Settings", null, (_, _) =>
+            void OpenSettings()
             {
                 if (form is { IsDisposed: false }) { form.Activate(); return; }
-                using (form = new SettingsForm(settingsPath, Adb)) form.ShowDialog();
-            });
+                using (form = new SettingsForm(settingsPath, Adb))
+                    if (form.ShowDialog() == DialogResult.OK) applied();
+            }
+            menu.Items.Add("Settings", null, (_, _) => OpenSettings());
             menu.Items.Add("Exit", null, (_, _) => quit());
             _icon = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Tablet Monitor", ContextMenuStrip = menu, Visible = true };
+            _icon.DoubleClick += (_, _) => OpenSettings();
             _ = menu.Handle; // creates the Windows Forms synchronization context
             _ui = SynchronizationContext.Current!;
             _ready.Set();

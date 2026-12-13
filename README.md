@@ -76,10 +76,10 @@ PC and tablet must be on the same Wi-Fi network.
 
 1. On the tablet open **Wireless debugging** and tap **Pair device with pairing code**.
    An address and a 6-digit code appear: leave the box open.
-2. On the PC right-click the icon next to the clock and choose **Settings**.
-3. Type the address and code into **Pairing address** and **Code**, then press **Pair**.
-4. Usually the tablet connects by itself. If it does not, type into **Address (IP:port)** the one shown on the
-   main Wireless debugging screen (it differs from the pairing one) and press **Connect**.
+2. On the PC double-click the icon next to the clock and choose **Without a cable (Wi-Fi)**.
+3. Type the address and code into **Address** and **Code**, then press **Pair**.
+4. Usually the tablet connects by itself. If it does not, open **Paired but it does not connect?**, type the
+   address shown on the main Wireless debugging screen (it differs from the pairing one) and press **Connect**.
 
 You only pair once.
 
@@ -106,21 +106,23 @@ Touch does not work on windows opened as administrator: this is a Windows limit.
 
 ## Settings
 
-Right-click the icon, **Settings**. Changes apply from the next start.
+Double-click the icon next to the clock. The top line says whether the tablet is found and what to do if not.
+**Save and apply** takes effect at once: the picture blinks while the tablet reconnects.
 
-| Item | What it does | Initial value |
+| Setting | Choices | Default |
 |---|---|---|
-| Use the tablet resolution | when unticked, you can choose width and height | ticked |
-| Frames per second | smoothness, 1 to 60 | 60 |
-| Maximum bitrate | picture quality; lower it if Wi-Fi is slow | 20 |
+| Resolution | same as the tablet, or a fixed size | same as the tablet |
+| Quality | best picture, balanced, light for weak Wi-Fi | balanced |
+
+Under **Advanced** you can set width, height, frames per second and maximum bitrate yourself.
 
 ## Troubleshooting
 
-**The tablet stays on "Waiting for the PC".**
+**The tablet stays on "Waiting for your PC".**
 
 1. Check that the program is open: the icon must be next to the clock.
 2. Check that **Wireless debugging** is still on. Android may turn it off after a restart or a network change.
-3. Open **Settings**: the list at the top tells you whether the PC sees the tablet and in which state.
+3. Open **Settings**: the line at the top says whether the PC sees the tablet and what to do.
 4. Try the USB cable.
 
 **Wi-Fi does not find the tablet.** Guest networks and some company networks stop devices from seeing

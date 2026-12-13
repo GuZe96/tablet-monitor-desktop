@@ -3,7 +3,7 @@ using Vortice.Direct3D11;
 namespace TabletMonitor;
 
 /// <summary>Monitor → Capture → Encoder, created when a tablet connects.</summary>
-public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitrate, int maxFps = 60, bool software = false) : IFrameSource
+public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, Func<(int Bitrate, int MaxFps)> limits, bool software = false) : IFrameSource
 {
     ID3D11Device? _device;
     Capture? _capture;
@@ -22,6 +22,7 @@ public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitr
     public StreamConfig Start(Hello hello)
     {
         var monitor = pickMonitor(hello);
+        var (bitrate, maxFps) = limits();
         MonitorName = monitor.Name;
         var (width, height) = H264.FitSize(monitor.Width, monitor.Height, hello.Width, hello.Height);
         int fps = Math.Clamp(hello.Fps, 1, maxFps);

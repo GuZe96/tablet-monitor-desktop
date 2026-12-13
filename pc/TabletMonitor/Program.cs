@@ -74,16 +74,23 @@ if (toLog)
 if (virtualMonitor && !VirtualDisplay.Installed()) DriverInstaller.Offer();
 
 var settingsPath = Path.Combine(DataFolder(), "settings.json");
-var settings = Settings.Load(settingsPath);
 
 MediaFactory.MFStartup(false).CheckError();
 var source = new CaptureSource(
     virtualMonitor
-        ? h => VirtualDisplay.Enable(settings.Width ?? h.Width, settings.Height ?? h.Height,
-            Math.Clamp(h.Fps, 1, settings.Fps),
-            Settings.Load(settingsPath) is { X: { } x, Y: { } y } ? new System.Drawing.Point(x, y) : null)
+        ? h =>
+        {
+            var s = Settings.Load(settingsPath);
+            return VirtualDisplay.Enable(s.Width ?? h.Width, s.Height ?? h.Height, Math.Clamp(h.Fps, 1, s.Fps),
+                s is { X: { } x, Y: { } y } ? new System.Drawing.Point(x, y) : null);
+        }
         : _ => Monitors.List()[monitor],
-    IntArg("--bitrate", settings.BitrateMbit) * 1_000_000, settings.Fps, args.Contains("--software"));
+    () =>
+    {
+        var s = Settings.Load(settingsPath);
+        return (IntArg("--bitrate", s.BitrateMbit) * 1_000_000, s.Fps);
+    },
+    args.Contains("--software"));
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
@@ -107,7 +114,12 @@ var server = new StreamServer(IntArg("--port", 29500), LoadToken(), source);
 // the virtual monitor appears only when the tablet connects
 if (virtualMonitor) VirtualDisplay.Disable();
 server.ClientConnected += h => Console.WriteLine($"Tablet connected: {h.Width}x{h.Height} {h.Fps} Hz");
-using var tray = new Tray(settingsPath, cts.Cancel);
+// after "Save and apply": the monitor is detached and the tablet reconnects with the new settings
+using var tray = new Tray(settingsPath, cts.Cancel, () =>
+{
+    if (virtualMonitor) VirtualDisplay.Disable();
+    server.DropClient();
+});
 tray.Status("looking for the tablet");
 var linkName = "";
 server.ClientConnected += _ => tray.Status($"connected {linkName}");

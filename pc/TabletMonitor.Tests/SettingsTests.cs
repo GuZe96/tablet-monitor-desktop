@@ -52,13 +52,44 @@ public sealed class SettingsFormTests : IDisposable
     {
         new Settings { X = -5, Y = 7, Fps = 30 }.Save(_path);
         using var form = new SettingsForm(_path);
-        Assert.True(form.TabletSize.Checked);
-        form.TabletSize.Checked = false;
+        Assert.Equal(0, form.Resolution.SelectedIndex);
         form.MonitorWidth.Value = 1920;
         form.MonitorHeight.Value = 1200;
         form.Bitrate.Value = 8;
         form.Apply();
         Assert.Equal(new Settings { X = -5, Y = 7, Fps = 30, BitrateMbit = 8, Width = 1920, Height = 1200 }, Settings.Load(_path));
+    }
+
+    [Fact]
+    public void Simple_choices_set_the_numbers_and_back()
+    {
+        using var form = new SettingsForm(_path);
+        form.Quality.SelectedIndex = 2;
+        Assert.Equal((30, 8), (form.Fps.Value, form.Bitrate.Value));
+        form.Bitrate.Value = 9;
+        Assert.Equal(3, form.Quality.SelectedIndex);
+        form.Resolution.SelectedIndex = 2;
+        Assert.Equal((1920, 1200), (form.MonitorWidth.Value, form.MonitorHeight.Value));
+        form.Resolution.SelectedIndex = 0;
+        form.Apply();
+        Assert.Equal(new Settings { Fps = 30, BitrateMbit = 9 }, Settings.Load(_path));
+    }
+
+    [Theory]
+    [InlineData("Successfully paired to 1.2.3.4:5 [guid=x]", "Paired")]
+    [InlineData("failed to connect to 1.2.3.4:5", "Could not reach")]
+    [InlineData("connected to 1.2.3.4:5", "Connected.")]
+    [InlineData("Failed: Wrong password or connection was dropped.", "Pairing failed")]
+    [InlineData("", "No reply")]
+    public void Answers_of_adb_are_put_in_plain_words(string output, string start) =>
+        Assert.StartsWith(start, SettingsForm.Friendly(output));
+
+    [Fact]
+    public void The_status_says_what_to_do()
+    {
+        Assert.False(SettingsForm.Status([]).Ok);
+        Assert.Contains("Allow", SettingsForm.Status([new("abc", true, "unauthorized")]).Title);
+        Assert.Contains("Wi-Fi", SettingsForm.Status([new("1.2.3.4:5", false, "device")]).Title);
     }
 }
 
