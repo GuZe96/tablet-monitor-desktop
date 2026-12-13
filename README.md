@@ -2,6 +2,16 @@
 
 Un tablet Android come monitor aggiuntivo di Windows, via USB o Wi-Fi. Niente account, cloud o abbonamenti.
 
+Il PC crea un vero monitor virtuale e ne trasmette l'immagine al tablet, che rimanda indietro i tocchi:
+Windows lo tratta come un secondo schermo touch, su cui trascinare finestre, leggere, scrivere o disegnare.
+Il programma sta accanto all'orologio, usa il cavo quando c'è e il Wi-Fi quando lo stacchi, e tutto resta
+nella tua rete.
+
+Se ti è utile e vuoi sostenere il progetto:
+
+<!-- Sostituire il link con la propria pagina: https://ko-fi.com/NOMEUTENTE -->
+[![Sostienimi su Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/)
+
 ## Cosa serve
 
 - Un PC con Windows 11.
