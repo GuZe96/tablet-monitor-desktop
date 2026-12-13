@@ -144,6 +144,9 @@ each other. Use your home network or the cable.
 
 Wireless debugging lets paired PCs control the tablet. Keep it on only on networks you trust.
 
+Install on the tablet only apps you trust. While the PC is not connected, a malicious app could pose as the PC,
+receive the access token and later see the virtual monitor and send touches to it.
+
 ## If you have the source code
 
 Building requires the .NET 10 SDK, Android Studio and Android platform-tools.
