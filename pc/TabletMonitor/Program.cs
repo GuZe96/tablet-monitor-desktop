@@ -34,7 +34,7 @@ if (args.Contains("--list"))
     for (int i = 0; i < monitors.Count; i++)
     {
         var m = monitors[i];
-        Console.WriteLine($"{i}: {m.Name} {m.Width}x{m.Height} @ ({m.X},{m.Y}) su {m.Adapter}");
+        Console.WriteLine($"{i}: {m.Name} {m.Width}x{m.Height} @ ({m.X},{m.Y}) on {m.Adapter}");
     }
     return;
 }
@@ -43,7 +43,7 @@ bool virtualMonitor = Arg("--monitor") is null && Arg("--record") is null;
 int monitor = IntArg("--monitor", 0);
 if (monitor < 0 || monitor >= monitors.Count)
 {
-    Console.WriteLine($"Monitor {monitor} inesistente: usa --list");
+    Console.WriteLine($"Monitor {monitor} does not exist: use --list");
     return;
 }
 
@@ -52,7 +52,7 @@ bool record = Arg("--record") is not null;
 using var single = new Mutex(true, @"Local\TabletMonitor", out bool first);
 if (!record && !first)
 {
-    Console.WriteLine("Tablet Monitor è già in esecuzione (guarda l'icona vicino all'orologio)");
+    Console.WriteLine("Tablet Monitor is already running (look for the icon next to the clock)");
     return;
 }
 
@@ -87,7 +87,7 @@ if (Arg("--record") is { } path)
     var config = source.Start(new Hello(1, 4096, 2304, 0, 60, 1, []));
     source.RequestKeyframe();
     await Task.Delay(TimeSpan.FromSeconds(IntArg("--seconds", 5)), cts.Token).ContinueWith(_ => { });
-    Console.WriteLine(source.Stats(IntArg("--seconds", 5)) ?? "nessun frame");
+    Console.WriteLine(source.Stats(IntArg("--seconds", 5)) ?? "no frames");
     source.Stop();
     lock (gate) open = false;
     Console.WriteLine($"{path}: {config.Width}x{config.Height}, {file.Length} byte");
@@ -97,14 +97,14 @@ if (Arg("--record") is { } path)
 var server = new StreamServer(IntArg("--port", 29500), LoadToken(), source);
 // il monitor virtuale compare solo quando il tablet si collega
 if (virtualMonitor) VirtualDisplay.Disable();
-server.ClientConnected += h => Console.WriteLine($"Tablet collegato: {h.Width}x{h.Height} {h.Fps} Hz");
+server.ClientConnected += h => Console.WriteLine($"Tablet connected: {h.Width}x{h.Height} {h.Fps} Hz");
 using var tray = new Tray(settingsPath, cts.Cancel);
-tray.Status("cerco il tablet");
+tray.Status("looking for the tablet");
 var linkName = "";
-server.ClientConnected += _ => tray.Status($"collegato {linkName}");
-server.ClientDisconnected += () => tray.Status("in attesa del tablet");
+server.ClientConnected += _ => tray.Status($"connected {linkName}");
+server.ClientDisconnected += () => tray.Status("waiting for the tablet");
 server.StartFailed += tray.Status;
-Console.WriteLine($"In attesa del tablet sulla porta {server.Port} (Ctrl+C per uscire)");
+Console.WriteLine($"Waiting for the tablet on port {server.Port} (Ctrl+C to quit)");
 // il touch va sul monitor trasmesso, dovunque sia ora
 using var input = new Input(() => Monitors.List().Find(m => m.Name == source.MonitorName) is { } m
     ? new System.Drawing.Rectangle(m.X, m.Y, m.Width, m.Height) : null, source.Refresh);
@@ -129,19 +129,19 @@ if (!args.Contains("--no-adb"))
         adb.StateChanged += state =>
         {
             linkName = state switch { LinkState.Usb => "via USB", LinkState.Wifi => "via Wi-Fi", _ => "" };
-            var text = linkName == "" ? "cerco il tablet" : $"tablet collegato {linkName}";
+            var text = linkName == "" ? "looking for the tablet" : $"tablet connected {linkName}";
             Console.WriteLine(char.ToUpper(text[0]) + text[1..]);
             tray.Status(text);
         };
         adb.Switched += server.DropClient;
         link = adb.RunAsync(cts.Token);
     }
-    else Console.WriteLine("adb.exe non trovato: apri il tunnel a mano");
+    else Console.WriteLine("adb.exe not found: open the tunnel manually");
 }
 while (!run.IsCompleted)
 {
     await Task.WhenAny(run, Task.Delay(5000));
-    if (source.Stats(5) is { } stats) Console.WriteLine($"{stats}, andata e ritorno {server.RoundTripMs:F1} ms");
+    if (source.Stats(5) is { } stats) Console.WriteLine($"{stats}, round trip {server.RoundTripMs:F1} ms");
     RememberPosition();
 }
 await run;

@@ -6,7 +6,7 @@ namespace TabletMonitor;
 public sealed class SettingsForm : Form
 {
     readonly string _path;
-    public readonly CheckBox TabletSize = new() { Text = "Usa la risoluzione del tablet", AutoSize = true };
+    public readonly CheckBox TabletSize = new() { Text = "Use the tablet resolution", AutoSize = true };
     public readonly NumericUpDown MonitorWidth = Number(640, 7680);
     public readonly NumericUpDown MonitorHeight = Number(480, 4320);
     public readonly NumericUpDown Fps = Number(1, 60);
@@ -34,16 +34,16 @@ public sealed class SettingsForm : Form
         if (adb != null) AddConnection(table, adb);
         table.Controls.Add(TabletSize);
         table.SetColumnSpan(TabletSize, 2);
-        Row("Larghezza", MonitorWidth);
-        Row("Altezza", MonitorHeight);
-        Row("Fotogrammi al secondo", Fps);
-        Row("Bitrate massimo (Mbit/s)", Bitrate);
-        var note = new Label { Text = "Le modifiche valgono dal prossimo avvio.", AutoSize = true };
+        Row("Width", MonitorWidth);
+        Row("Height", MonitorHeight);
+        Row("Frames per second", Fps);
+        Row("Maximum bitrate (Mbit/s)", Bitrate);
+        var note = new Label { Text = "Changes apply from the next start.", AutoSize = true };
         table.Controls.Add(note);
         table.SetColumnSpan(note, 2);
 
-        var save = new Button { Text = "Salva", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Annulla", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var save = new Button { Text = "Save", DialogResult = DialogResult.OK, AutoSize = true };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Anchor = AnchorStyles.Right };
         buttons.Controls.AddRange([cancel, save]);
         table.Controls.Add(buttons);
@@ -52,7 +52,7 @@ public sealed class SettingsForm : Form
 
         Controls.Add(table);
         CancelButton = cancel;
-        Text = "Tablet Monitor - Impostazioni";
+        Text = "Tablet Monitor - Settings";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -78,41 +78,41 @@ public sealed class SettingsForm : Form
             return button;
         }
 
-        var devices = new Label { AutoSize = true, Text = "Cerco i dispositivi…" };
+        var devices = new Label { AutoSize = true, Text = "Looking for devices…" };
         var result = new Label { AutoSize = true, MaximumSize = new(360, 0) };
         async Task Refresh()
         {
             var found = AdbManager.ParseDevices((await adb(["devices", "-l"])).Output);
-            devices.Text = found.Count == 0 ? "Nessun tablet trovato" : string.Join('\n', found.Select(Describe));
+            devices.Text = found.Count == 0 ? "No tablet found" : string.Join('\n', found.Select(Describe));
         }
-        // un solo comando alla volta: i pulsanti si spengono finché adb non risponde
+        // un solo comando alla volta: i pulsanti si spengono finché adb not responding
         async Task Run(Button button, params string[] args)
         {
-            if (args.Any(string.IsNullOrWhiteSpace)) { result.Text = "Compila prima i campi."; return; }
+            if (args.Any(string.IsNullOrWhiteSpace)) { result.Text = "Fill in the fields first."; return; }
             button.Enabled = false;
-            result.Text = "Attendi…";
+            result.Text = "Please wait…";
             try
             {
                 var output = (await adb(args)).Output.Trim();
-                result.Text = output == "" ? "Nessuna risposta: controlla indirizzo e rete." : output;
+                result.Text = output == "" ? "No reply: check the address and the network." : output;
                 await Refresh();
             }
             catch (Exception e) { result.Text = e.Message; }
             button.Enabled = true;
         }
 
-        Wide(new Label { Text = "Collegamento", AutoSize = true, Font = new(Control.DefaultFont, System.Drawing.FontStyle.Bold) });
+        Wide(new Label { Text = "Connection", AutoSize = true, Font = new(Control.DefaultFont, System.Drawing.FontStyle.Bold) });
         Wide(devices);
-        var refresh = Action("Aggiorna elenco");
+        var refresh = Action("Refresh list");
         refresh.Click += async (_, _) => await Run(refresh, "devices");
 
-        Wide(new Label { AutoSize = true, MaximumSize = new(360, 0), Text = "Sul tablet: Opzioni sviluppatore > Debug wireless. La prima volta: \"Abbina dispositivo con codice\"." });
-        var pairAddress = Field("Indirizzo di abbinamento");
-        var code = Field("Codice (6 cifre)");
-        var pair = Action("Abbina");
+        Wide(new Label { AutoSize = true, MaximumSize = new(360, 0), Text = "On the tablet: Developer options > Wireless debugging. The first time: \"Pair device with pairing code\"." });
+        var pairAddress = Field("Pairing address");
+        var code = Field("Code (6 digits)");
+        var pair = Action("Pair");
         pair.Click += async (_, _) => await Run(pair, "pair", pairAddress.Text.Trim(), code.Text.Trim());
-        var address = Field("Indirizzo (IP:porta)");
-        var connect = Action("Collega");
+        var address = Field("Address (IP:port)");
+        var connect = Action("Connect");
         connect.Click += async (_, _) => await Run(connect, "connect", address.Text.Trim());
         Wide(result);
 
@@ -123,11 +123,11 @@ public sealed class SettingsForm : Form
         };
     }
 
-    static string Describe(AdbDevice d) => $"{(d.Usb ? "Cavo USB" : "Wi-Fi")}: {d.Serial} — " + d.State switch
+    static string Describe(AdbDevice d) => $"{(d.Usb ? "USB cable" : "Wi-Fi")}: {d.Serial} — " + d.State switch
     {
-        "device" => "pronto",
-        "unauthorized" => "da autorizzare sul tablet",
-        "offline" => "non risponde",
+        "device" => "ready",
+        "unauthorized" => "authorize it on the tablet",
+        "offline" => "not responding",
         var other => other,
     };
 

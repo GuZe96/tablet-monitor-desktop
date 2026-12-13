@@ -13,7 +13,7 @@ public record Hello(int Version, int Width, int Height, int Dpi, int Fps, byte C
 {
     public static Hello Parse(ReadOnlySpan<byte> p)
     {
-        if (p.Length != 33) throw new InvalidDataException($"Hello di {p.Length} byte");
+        if (p.Length != 33) throw new InvalidDataException($"Hello of {p.Length} bytes");
         return new Hello(
             BinaryPrimitives.ReadUInt16BigEndian(p),
             BinaryPrimitives.ReadInt32BigEndian(p[2..]),
@@ -35,7 +35,7 @@ public static class Protocol
         var header = new byte[5];
         if (!await Fill(stream, header, ct)) return null;
         uint length = BinaryPrimitives.ReadUInt32BigEndian(header);
-        if (length > MaxPayload) throw new InvalidDataException($"Messaggio di {length} byte");
+        if (length > MaxPayload) throw new InvalidDataException($"Message of {length} bytes");
         var payload = new byte[length];
         return await Fill(stream, payload, ct) ? new Message(header[4], payload) : null;
     }

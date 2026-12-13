@@ -59,7 +59,7 @@ public sealed class Encoder : IDisposable
         if (!software)
         {
             try { CreateHardware(bitrate); }
-            catch (Exception e) { Console.WriteLine($"{e.Message} Passo all'encoder software."); }
+            catch (Exception e) { Console.WriteLine($"{e.Message} Switching to the software encoder."); }
         }
         if (_transform == null) CreateSoftware(bitrate);
         _transform!.ProcessMessage(TMessageType.MessageNotifyBeginStreaming, UIntPtr.Zero);
@@ -94,7 +94,7 @@ public sealed class Encoder : IDisposable
             catch (Exception e) { errors.Add($"{name}: {e.Message}"); }
         }
         if (_transform == null)
-            throw new InvalidOperationException("Nessun encoder H.264 hardware utilizzabile. " + string.Join(" | ", errors));
+            throw new InvalidOperationException("No usable hardware H.264 encoder. " + string.Join(" | ", errors));
 
         _events = _transform.QueryInterface<IMFMediaEventGenerator>();
         _eventThread = new Thread(Events) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
@@ -106,7 +106,7 @@ public sealed class Encoder : IDisposable
         var output = new RegisterTypeInfo { GuidMajorType = MediaTypeGuids.Video, GuidSubtype = VideoFormatGuids.H264 };
         const uint Synchronous = 0x01, SortAndFilter = 0x40;
         using var activates = MediaFactory.MFTEnumEx(TransformCategoryGuids.VideoEncoder, Synchronous | SortAndFilter, input, output);
-        var activate = activates.FirstOrDefault() ?? throw new InvalidOperationException("Nessun encoder H.264 software");
+        var activate = activates.FirstOrDefault() ?? throw new InvalidOperationException("No software H.264 encoder");
         Name = activate.GetString(TransformAttributeKeys.MftFriendlyNameAttribute) + " (software)";
         _transform = activate.ActivateObject<IMFTransform>();
         Configure(_transform, bitrate);
@@ -158,7 +158,7 @@ public sealed class Encoder : IDisposable
     void Set(Guid api, object value)
     {
         int hr = _codec.SetValue(api, ref value);
-        if (hr < 0) Console.WriteLine($"Opzione dell'encoder {api} non accettata (0x{hr:X8})");
+        if (hr < 0) Console.WriteLine($"Encoder option {api} not accepted (0x{hr:X8})");
     }
 
     public void Encode(ID3D11Texture2D bgra, long timestampUs)
@@ -316,7 +316,7 @@ public sealed class Encoder : IDisposable
         }
         catch (Exception e)
         {
-            if (!_disposed) Console.WriteLine($"Encoder fermo: {e.Message}");
+            if (!_disposed) Console.WriteLine($"Encoder stopped: {e.Message}");
         }
     }
 

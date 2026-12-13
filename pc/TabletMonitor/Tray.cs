@@ -20,16 +20,16 @@ public sealed class Tray : IDisposable
         _thread = new Thread(() =>
         {
             var menu = new ContextMenuStrip();
-            _status = menu.Items.Add("Avvio…");
+            _status = menu.Items.Add("Starting…");
             _status.Enabled = false;
             menu.Items.Add(new ToolStripSeparator());
             SettingsForm? form = null;
-            menu.Items.Add("Impostazioni", null, (_, _) =>
+            menu.Items.Add("Settings", null, (_, _) =>
             {
                 if (form is { IsDisposed: false }) { form.Activate(); return; }
                 using (form = new SettingsForm(settingsPath, Adb)) form.ShowDialog();
             });
-            menu.Items.Add("Esci", null, (_, _) => quit());
+            menu.Items.Add("Exit", null, (_, _) => quit());
             _icon = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Tablet Monitor", ContextMenuStrip = menu, Visible = true };
             _ = menu.Handle; // crea il contesto di sincronizzazione di Windows Forms
             _ui = SynchronizationContext.Current!;

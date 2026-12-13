@@ -1,11 +1,11 @@
-﻿# Abbina il tablet al PC per il debug wireless (una volta sola). Vedi docs\wifi.md.
+﻿# Pairs the tablet with the PC for wireless debugging (only once). See docs\wifi.md.
 $ErrorActionPreference = 'Stop'
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 if (-not (Test-Path $adb)) { $adb = (Get-Command adb).Source }
 
-'Sul tablet: Opzioni sviluppatore > Debug wireless > Abbina dispositivo con codice di abbinamento'
-$address = Read-Host 'Indirizzo IP e porta mostrati nel riquadro di abbinamento (es. 192.168.1.20:37123)'
-$code = Read-Host 'Codice di abbinamento (6 cifre)'
+'On the tablet: Developer options > Wireless debugging > Pair device with pairing code'
+$address = Read-Host 'IP address and port shown in the pairing box (e.g. 192.168.1.20:37123)'
+$code = Read-Host 'Pairing code (6 digits)'
 & $adb pair $address $code
-if ($LASTEXITCODE -ne 0) { throw 'Abbinamento non riuscito: controlla indirizzo e codice, e che PC e tablet siano sulla stessa rete' }
-'Fatto. Avvia il programma: troverà il tablet anche senza cavo.'
+if ($LASTEXITCODE -ne 0) { throw 'Pairing failed: check address and code, and that PC and tablet are on the same network' }
+'Done. Start the program: it will find the tablet without the cable.'

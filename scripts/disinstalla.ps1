@@ -1,4 +1,4 @@
-﻿# Toglie tutto ciò che installa.ps1 ha messo: programma, avvio con Windows, impostazioni, app e driver.
+﻿# Removes everything installa.ps1 added: program, start with Windows, settings, app and driver.
 $ErrorActionPreference = 'Stop'
 $dir = "$env:LOCALAPPDATA\Programs\TabletMonitor"
 
@@ -6,21 +6,21 @@ Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' Tablet
 Get-Process TabletMonitor -ErrorAction SilentlyContinue | Stop-Process -Force
 
 if (Test-Path "$dir\TabletMonitor.exe") {
-    & "$dir\TabletMonitor.exe" --off | Out-Host   # il monitor virtuale può essere rimasto acceso
+    & "$dir\TabletMonitor.exe" --off | Out-Host   # the virtual monitor may still be on
     $adb = "$dir\adb.exe"
     $serials = @(& $adb devices | Where-Object { $_ -match '\tdevice$' } | ForEach-Object { ($_ -split '\t')[0] })
-    if (-not $serials) { Write-Warning 'Nessun tablet collegato: l''app resta sul tablet, toglila da lì.' }
-    foreach ($serial in $serials) { & $adb -s $serial uninstall it.tabletmonitor }   # sugli altri dispositivi non fa nulla
+    if (-not $serials) { Write-Warning 'No tablet connected: the app stays on the tablet, remove it from there.' }
+    foreach ($serial in $serials) { & $adb -s $serial uninstall it.tabletmonitor }   # does nothing on other devices
     & $adb kill-server
 }
 
 if (Test-Path "$env:ProgramFiles\TabletMonitor\driver") {
-    'Rimuovo il driver del monitor virtuale (richiede l''amministratore)'
+    'Removing the virtual monitor driver (needs administrator)'
     $p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\rimuovi-driver.ps1`""
-    if ($p.ExitCode -ne 0) { Write-Warning "Driver non rimosso: vedi $env:TEMP\rimuovi-driver.log" }
+    if ($p.ExitCode -ne 0) { Write-Warning "Driver not removed: see $env:TEMP\rimuovi-driver.log" }
 }
 
 foreach ($folder in $dir, "$env:APPDATA\TabletMonitor") {
     if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
 }
-'Disinstallazione completata.'
+'Uninstall complete.'

@@ -1,5 +1,5 @@
 #Requires -RunAsAdministrator
-# Toglie il monitor virtuale e tutto quello che installa-driver.ps1 ha messo.
+# Removes the virtual monitor and everything installa-driver.ps1 added.
 param([string]$Log = "$env:TEMP\rimuovi-driver.log")
 $ErrorActionPreference = 'Stop'
 Start-Transcript $Log | Out-Null
@@ -7,11 +7,11 @@ try {
     $dir = "$env:ProgramFiles\TabletMonitor\driver"
     $nefcon = "$dir\nefcon\x64\nefconc.exe"
     & $nefcon remove 'Root\MttVDD'
-    "rimozione dispositivo: $LASTEXITCODE"
+    "device removal: $LASTEXITCODE"
     & $nefcon --remove-driver-store-package --inf-name mttvdd.inf
-    "rimozione pacchetto: $LASTEXITCODE"
+    "package removal: $LASTEXITCODE"
     Remove-Item -Recurse -Force 'C:\VirtualDisplayDriver', "$env:ProgramFiles\TabletMonitor"
-    'RIMOZIONE COMPLETATA'
+    'REMOVAL COMPLETE'
 }
-catch { "ERRORE: $_"; exit 1 }
+catch { "ERROR: $_"; exit 1 }
 finally { Stop-Transcript | Out-Null }

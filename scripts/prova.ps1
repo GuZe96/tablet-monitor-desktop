@@ -1,14 +1,14 @@
-# Compila, installa l'app sul tablet (USB) e trasmette il monitor virtuale.
-# Il tunnel adb e l'avvio dell'app li fa il programma.
-# Uso: scripts\prova.ps1              monitor virtuale (Ctrl+C per uscire)
-#      scripts\prova.ps1 -Monitor 2   copia di un monitor esistente (elenco: TabletMonitor.exe --list)
+# Builds, installs the app on the tablet (USB) and streams the virtual monitor.
+# The program sets up the adb tunnel and starts the app.
+# Usage: scripts\prova.ps1            virtual monitor (Ctrl+C to quit)
+#      scripts\prova.ps1 -Monitor 2   mirror an existing monitor (list: TabletMonitor.exe --list)
 param([int]$Monitor = -1)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 function Invoke-Checked([string]$exe) {
     & $exe @args
-    if ($LASTEXITCODE -ne 0) { throw "$exe $args : errore $LASTEXITCODE" }
+    if ($LASTEXITCODE -ne 0) { throw "$exe $args : error $LASTEXITCODE" }
 }
 
 $adb = (Get-Command adb -ErrorAction SilentlyContinue).Source
@@ -17,11 +17,11 @@ $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
 if (-not $dotnet) { $dotnet = "$env:ProgramFiles\dotnet\dotnet.exe" }
 $env:JAVA_HOME = "$env:ProgramFiles\Android\Android Studio\jbr"
 
-# un server già aperto terrebbe occupati il file e la porta
+# a running server would keep the file and the port busy
 Get-Process TabletMonitor -ErrorAction SilentlyContinue | Stop-Process -Force
 
 Invoke-Checked $dotnet build "$root\pc\TabletMonitor" -v q --nologo
-# con i sorgenti Android l'app si compila; altrimenti serve TabletMonitor.apk, dalla release dell'app
+# with the Android sources the app is built; otherwise TabletMonitor.apk from the app release is needed
 $apk = "$root\TabletMonitor.apk"
 if (Test-Path "$root\android") {
     Push-Location "$root\android"
@@ -30,11 +30,11 @@ if (Test-Path "$root\android") {
 }
 
 $pc = "$root\pc\TabletMonitor\bin\Debug\net10.0-windows10.0.22621.0\TabletMonitor.exe"
-# con cavo e Wi-Fi insieme adb vuole sapere quale usare: prima il cavo
+# with cable and Wi-Fi together adb needs to be told which: cable first
 $serial = & $adb devices | Where-Object { $_ -match '\tdevice$' } | ForEach-Object { ($_ -split '\t')[0] } |
     Sort-Object { $_ -match ':|_adb-tls' } | Select-Object -First 1
-if (-not $serial) { throw 'Nessun tablet: collega il cavo o accendi il debug wireless' }
+if (-not $serial) { throw 'No tablet: plug in the cable or turn on wireless debugging' }
 if (Test-Path $apk) { Invoke-Checked $adb -s $serial install -r $apk }
-Invoke-Checked $adb -s $serial shell setprop log.tag.TabletMonitor VERBOSE   # il tablet scarta i log sotto "errore"
-# Out-Host: il programma non ha una sua console, e senza PowerShell non lo aspetterebbe
+Invoke-Checked $adb -s $serial shell setprop log.tag.TabletMonitor VERBOSE   # the tablet drops logs below "error"
+# Out-Host: the program has no console of its own, and PowerShell would not wait for it
 if ($Monitor -ge 0) { Invoke-Checked $pc --monitor $Monitor | Out-Host } else { Invoke-Checked $pc | Out-Host }

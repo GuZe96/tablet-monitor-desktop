@@ -1,11 +1,11 @@
 #Requires -RunAsAdministrator
-# Installa il monitor virtuale: Virtual-Display-Driver (MIT), creato con nefcon (MIT).
+# Installs the virtual monitor: Virtual-Display-Driver (MIT), created with nefcon (MIT).
 param([string]$Log = "$env:TEMP\installa-driver.log")
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Start-Transcript $Log | Out-Null
 try {
-    # In Program Files scrive solo un amministratore: i file controllati non si possono sostituire.
+    # Only an administrator can write in Program Files: verified files cannot be swapped.
     $dir = "$env:ProgramFiles\TabletMonitor\driver"
     if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
     New-Item -ItemType Directory $dir | Out-Null
@@ -19,7 +19,7 @@ try {
     foreach ($name in $files.Keys) {
         $url, $hash = $files[$name]
         Invoke-WebRequest $url -OutFile "$dir\$name" -UseBasicParsing
-        if ((Get-FileHash "$dir\$name").Hash -ne $hash) { throw "Impronta SHA-256 diversa da quella attesa: $name" }
+        if ((Get-FileHash "$dir\$name").Hash -ne $hash) { throw "SHA-256 hash differs from the expected one: $name" }
         Expand-Archive "$dir\$name" "$dir\$($name -replace '\.zip$')"
     }
 
@@ -30,20 +30,20 @@ try {
     }
     foreach ($file in $signed.Keys) {
         $s = Get-AuthenticodeSignature $file
-        if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike $signed[$file]) { throw "Firma non valida: $file" }
+        if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike $signed[$file]) { throw "Invalid signature: $file" }
     }
 
-    # Se la protezione di sistema e' spenta, qui si ferma prima di toccare i driver.
-    Checkpoint-Computer -Description 'Tablet Monitor: driver monitor virtuale' -RestorePointType DEVICE_DRIVER_INSTALL
+    # If system protection is off, this stops before touching any driver.
+    Checkpoint-Computer -Description 'Tablet Monitor: virtual monitor driver' -RestorePointType DEVICE_DRIVER_INSTALL
 
     $config = 'C:\VirtualDisplayDriver'
     New-Item -ItemType Directory -Force $config | Out-Null
     if (-not (Test-Path "$config\vdd_settings.xml")) { Copy-Item "$dir\vdd\vdd_settings.xml" $config }
 
     & "$dir\nefcon\x64\nefconc.exe" install "$dir\vdd\MttVDD.inf" 'Root\MttVDD' --no-duplicates
-    if ($LASTEXITCODE -notin 0, 3010) { throw "nefconc ha restituito $LASTEXITCODE" }
-    if ($LASTEXITCODE -eq 3010) { 'RIAVVIO NECESSARIO' }
-    'INSTALLAZIONE COMPLETATA'
+    if ($LASTEXITCODE -notin 0, 3010) { throw "nefconc returned $LASTEXITCODE" }
+    if ($LASTEXITCODE -eq 3010) { 'RESTART REQUIRED' }
+    'INSTALLATION COMPLETE'
 }
-catch { "ERRORE: $_"; exit 1 }
+catch { "ERROR: $_"; exit 1 }
 finally { Stop-Transcript | Out-Null }

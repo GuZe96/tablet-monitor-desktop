@@ -20,7 +20,7 @@ public static class VirtualDisplay
         width &= ~1;
         height &= ~1;
         var device = Find() ?? throw new InvalidOperationException(
-            "Monitor virtuale non installato: esegui scripts\\installa-driver.ps1 da amministratore");
+            "Virtual monitor not installed: run scripts\\installa-driver.ps1 as administrator");
         bool apply = !device.Attached;
         if (apply)
         {
@@ -46,7 +46,7 @@ public static class VirtualDisplay
             }
             else if (monitors.Find(m => m.Name == d.Name) is { } monitor) return monitor;
         }
-        throw new InvalidOperationException($"Il monitor virtuale non accetta {width}x{height}@{fps}");
+        throw new InvalidOperationException($"The virtual monitor does not accept {width}x{height}@{fps}");
     }
 
     /// <summary>Se manca la configurazione del driver la ricopia dall'originale; true se l'ha ricreata.</summary>
@@ -54,10 +54,10 @@ public static class VirtualDisplay
     {
         if (File.Exists(path)) return false;
         if (!File.Exists(original))
-            throw new InvalidOperationException("Manca la configurazione del monitor virtuale: esegui scripts\\installa-driver.ps1");
+            throw new InvalidOperationException("Virtual monitor configuration is missing: run scripts\\installa-driver.ps1");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.Copy(original, path);
-        Console.WriteLine($"Ricreato {path}");
+        Console.WriteLine($"Recreated {path}");
         return true;
     }
 

@@ -124,7 +124,7 @@ public sealed class Input : IDisposable
         _monitor = monitor;
         _cursorBack = cursorBack;
         _device = CreateSyntheticPointerDevice(PtTouch, 10, 1); // 1: con il riscontro visivo standard
-        if (_device == IntPtr.Zero) Console.WriteLine($"Touch non disponibile: errore {Marshal.GetLastWin32Error()}");
+        if (_device == IntPtr.Zero) Console.WriteLine($"Touch unavailable: error {Marshal.GetLastWin32Error()}");
         _timer = new Timer(_ =>
         {
             Point? back;
@@ -189,7 +189,7 @@ public sealed class Input : IDisposable
             }).ToArray();
             // si segnala solo il rifiuto di un dito nuovo: le ripetizioni riempirebbero il log
             if (!InjectSyntheticPointerInput(_device, infos, (uint)infos.Length) && frame.Any(c => c.Flags == 0x10006))
-                Console.WriteLine($"Tocco rifiutato da Windows: errore {Marshal.GetLastWin32Error()}");
+                Console.WriteLine($"Touch rejected by Windows: error {Marshal.GetLastWin32Error()}");
         }
     }
 

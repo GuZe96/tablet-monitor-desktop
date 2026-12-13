@@ -1,7 +1,7 @@
 # Tablet
 
-Letto con adb il 12/12/2026.
+Read with adb on 2026-12-12.
 
 - TABWEE T20, Android 16 (API 36)
-- Schermo 800x1280 (usato in orizzontale: 1280x800), 213 dpi, 60 Hz
-- Decoder H.264 hardware: c2.unisoc.avc.decoder, fino a 1920x3840
+- 800x1280 screen (used in landscape: 1280x800), 213 dpi, 60 Hz
+- Hardware H.264 decoder: c2.unisoc.avc.decoder, up to 1920x3840

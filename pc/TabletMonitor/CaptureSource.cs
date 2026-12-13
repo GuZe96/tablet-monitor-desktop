@@ -49,7 +49,7 @@ public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitr
                     Lost?.Invoke();
             }
             // durante un cambio di monitor l'elenco può fallire: un'eccezione qui chiuderebbe il programma
-            catch (Exception e) { Console.WriteLine($"Controllo del monitor: {e.Message}"); }
+            catch (Exception e) { Console.WriteLine($"Monitor check: {e.Message}"); }
         }, null, 1000, 1000);
         Console.WriteLine($"{monitor.Name} {monitor.Width}x{monitor.Height} -> {width}x{height}@{fps}, {_encoder.Name}");
         return new StreamConfig(width, height, fps);
@@ -65,7 +65,7 @@ public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitr
     {
         if (changed is not { } value) return;
         _encoder?.SetBitrate(value);
-        Console.WriteLine($"Bitrate a {value / 1e6:F1} Mbit/s");
+        Console.WriteLine($"Bitrate set to {value / 1e6:F1} Mbit/s");
     }
 
     public void Stop()
@@ -86,6 +86,6 @@ public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, int bitr
         int frames = Interlocked.Exchange(ref _frames, 0);
         long bytes = Interlocked.Exchange(ref _bytes, 0), us = Interlocked.Exchange(ref _encodeUs, 0);
         return frames == 0 ? null
-            : $"{frames / seconds:F0} fps, cattura->encode {us / 1000.0 / frames:F1} ms, {bytes * 8 / seconds / 1e6:F1} Mbit/s";
+            : $"{frames / seconds:F0} fps, capture->encode {us / 1000.0 / frames:F1} ms, {bytes * 8 / seconds / 1e6:F1} Mbit/s";
     }
 }

@@ -47,7 +47,7 @@ public static class Monitors
                 mt.SetMultithreadProtected(true); // cattura, conversione ed encoder usano thread diversi
                 return device;
             }
-        throw new InvalidOperationException($"Adattatore di {monitor.Name} non trovato");
+        throw new InvalidOperationException($"Adapter for {monitor.Name} not found");
     }
 }
 
@@ -110,7 +110,7 @@ public sealed class Capture : IDisposable
         _session = _pool.CreateCaptureSession(item);
         _session.IsCursorCaptureEnabled = true;
         try { _session.IsBorderRequired = false; }
-        catch (Exception e) { Console.WriteLine($"Bordo di cattura non disattivabile: {e.Message}"); }
+        catch (Exception e) { Console.WriteLine($"Cannot turn off the capture border: {e.Message}"); }
         _session.StartCapture();
     }
 
@@ -162,7 +162,7 @@ public sealed class Capture : IDisposable
                 if (_disposed || _latest == null) continue;
                 last = NowUs();
                 try { Frame?.Invoke(_latest, _latestUs); }
-                catch (Exception e) { Console.WriteLine($"Errore di codifica: {e.Message}"); }
+                catch (Exception e) { Console.WriteLine($"Encoding error: {e.Message}"); }
             }
         }
     }
@@ -180,7 +180,7 @@ public sealed class Capture : IDisposable
             try { Start(_monitor); }
             catch (Exception e) // monitor sparito nel frattempo: si ricrea tutto
             {
-                Console.WriteLine($"Cattura non riavviata: {e.Message}");
+                Console.WriteLine($"Capture not restarted: {e.Message}");
                 _lost = true;
                 _arrived.Set();
             }

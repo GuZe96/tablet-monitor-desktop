@@ -1,194 +1,194 @@
 # Tablet Monitor
 
-Un tablet Android come monitor aggiuntivo di Windows, via USB o Wi-Fi. Niente account, cloud o abbonamenti.
+An Android tablet as an extra Windows monitor, over USB or Wi-Fi. No accounts, no cloud, no subscriptions.
 
-Il PC crea un vero monitor virtuale e ne trasmette l'immagine al tablet, che rimanda indietro i tocchi:
-Windows lo tratta come un secondo schermo touch, su cui trascinare finestre, leggere, scrivere o disegnare.
-Il programma sta accanto all'orologio, usa il cavo quando c'è e il Wi-Fi quando lo stacchi, e tutto resta
-nella tua rete.
+The PC creates a real virtual monitor and streams its picture to the tablet, which sends your touches back:
+Windows treats it as a second touchscreen, where you can drag windows, read, write or draw.
+The program sits next to the clock, uses the cable when it is there and Wi-Fi when you unplug it, and everything
+stays inside your network.
 
-Se ti è utile e vuoi sostenere il progetto:
+If you find it useful and want to support the project:
 
-[![Sostienimi su Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/guze96)
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/guze96)
 
-## Cosa serve
+## What you need
 
-- Un PC con Windows 11.
-- Un tablet con Android 11 o successivo.
-- Un cavo USB per collegarli, oppure la stessa rete Wi-Fi.
-- Tre file:
+- A PC with Windows 11.
+- A tablet with Android 11 or later.
+- A USB cable to connect them, or both on the same Wi-Fi network.
+- Three files:
 
-| File | Dove si trova |
+| File | Where to find it |
 |---|---|
-| `TabletMonitor.exe` | [release di questo repository](https://github.com/GuZe96/tablet-monitor-desktop/releases/latest) |
-| `TabletMonitor.apk` | [release dell'app Android](https://github.com/GuZe96/tablet-monitor-android/releases/latest) |
-| `installa-driver.ps1` | cartella [scripts](scripts) |
+| `TabletMonitor.exe` | [releases of this repository](https://github.com/GuZe96/tablet-monitor-desktop/releases/latest) |
+| `TabletMonitor.apk` | [releases of the Android app](https://github.com/GuZe96/tablet-monitor-android/releases/latest) |
+| `installa-driver.ps1` | [scripts](scripts) folder |
 
-I repository sono privati: se la guida serve a un'altra persona, mandale i tre file.
+The repositories are private: if someone else needs this guide, send them the three files.
 
-## Installazione
+## Installation
 
-Si fa una volta sola.
+You only do this once.
 
-### 1. Preparare il tablet
+### 1. Prepare the tablet
 
-1. Apri le Impostazioni, vai nelle informazioni sul tablet e tocca **Numero build** sette volte.
-   Compare il menu **Opzioni sviluppatore**.
-2. Nelle Opzioni sviluppatore accendi **Debug USB** (per il cavo) e **Debug wireless** (per il Wi-Fi).
-3. Copia `TabletMonitor.apk` sul tablet, aprilo e conferma l'installazione.
-   Se Android lo chiede, consenti l'installazione da quella app.
+1. Open Settings, go to the tablet information and tap **Build number** seven times.
+   The **Developer options** menu appears.
+2. In Developer options turn on **USB debugging** (for the cable) and **Wireless debugging** (for Wi-Fi).
+3. Copy `TabletMonitor.apk` to the tablet, open it and confirm the installation.
+   If Android asks, allow installing from that app.
 
-### 2. Installare il monitor virtuale sul PC
+### 2. Install the virtual monitor on the PC
 
-È il componente che fa credere a Windows di avere uno schermo in più.
+This is the component that makes Windows believe it has one more screen.
 
-1. Apri il menu Start, cerca **PowerShell**, scegli **Esegui come amministratore**.
-2. Spostati nella cartella in cui hai messo `installa-driver.ps1`, per esempio:
+1. Open the Start menu, search for **PowerShell**, choose **Run as administrator**.
+2. Go to the folder where you put `installa-driver.ps1`, for example:
 
 ```powershell
 cd $HOME\Downloads
 ```
 
-3. Lancia lo script:
+3. Run the script:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\installa-driver.ps1
 ```
 
-Alla fine deve comparire `INSTALLAZIONE COMPLETATA`. Se compare anche `RIAVVIO NECESSARIO`, riavvia il PC.
+At the end you should see `INSTALLATION COMPLETE`. If you also see `RESTART REQUIRED`, restart the PC.
 
-Lo script scarica il driver, ne controlla firma e integrità e crea prima un punto di ripristino.
-Se la protezione del sistema di Windows è disattivata si ferma senza installare nulla: attivala
-(cerca "punto di ripristino" nel menu Start) e rilancialo.
+The script downloads the driver, checks its signature and integrity and creates a restore point first.
+If Windows System Protection is off it stops without installing anything: turn it on
+(search for "restore point" in the Start menu) and run it again.
 
-### 3. Avviare il programma
+### 3. Start the program
 
-Metti `TabletMonitor.exe` in una cartella a piacere e aprilo con un doppio clic.
-Non si apre nessuna finestra: compare un'icona vicino all'orologio.
+Put `TabletMonitor.exe` in any folder and double-click it.
+No window opens: an icon appears next to the clock.
 
-- Se Windows mostra l'avviso SmartScreen, scegli **Ulteriori informazioni** e poi **Esegui comunque**.
-- Se Windows chiede il permesso di rete per `adb`, consenti solo sulle reti private.
+- If Windows shows the SmartScreen warning, choose **More info** and then **Run anyway**.
+- If Windows asks for network permission for `adb`, allow private networks only.
 
-## Primo collegamento
+## First connection
 
-### Con il cavo
+### With the cable
 
-1. Collega il tablet al PC.
-2. Sul tablet accetta la richiesta di debug USB, spuntando "Consenti sempre da questo computer".
+1. Plug the tablet into the PC.
+2. On the tablet accept the USB debugging request, ticking "Always allow from this computer".
 
-Dopo pochi secondi il tablet mostra lo schermo.
+After a few seconds the tablet shows the screen.
 
-### Senza cavo
+### Without the cable
 
-PC e tablet devono essere sulla stessa rete Wi-Fi.
+PC and tablet must be on the same Wi-Fi network.
 
-1. Sul tablet apri **Debug wireless** e tocca **Abbina dispositivo con codice di abbinamento**.
-   Compaiono un indirizzo e un codice di 6 cifre: lascia aperto il riquadro.
-2. Sul PC fai clic destro sull'icona vicino all'orologio e scegli **Impostazioni**.
-3. Scrivi indirizzo e codice in **Indirizzo di abbinamento** e **Codice**, poi premi **Abbina**.
-4. Di solito il tablet si collega da solo. Se non succede, scrivi in **Indirizzo (IP:porta)** quello
-   mostrato nella schermata principale del Debug wireless (è diverso da quello di abbinamento) e premi **Collega**.
+1. On the tablet open **Wireless debugging** and tap **Pair device with pairing code**.
+   An address and a 6-digit code appear: leave the box open.
+2. On the PC right-click the icon next to the clock and choose **Settings**.
+3. Type the address and code into **Pairing address** and **Code**, then press **Pair**.
+4. Usually the tablet connects by itself. If it does not, type into **Address (IP:port)** the one shown on the
+   main Wireless debugging screen (it differs from the pairing one) and press **Connect**.
 
-L'abbinamento si fa una volta sola.
+You only pair once.
 
-## Uso di tutti i giorni
+## Everyday use
 
-Apri `TabletMonitor.exe` e il tablet si collega. Se è collegato il cavo usa quello, altrimenti il Wi-Fi:
-quando stacchi il cavo passa da solo al Wi-Fi in pochi secondi.
+Open `TabletMonitor.exe` and the tablet connects. It uses the cable if plugged in, otherwise Wi-Fi:
+when you unplug the cable it switches to Wi-Fi by itself within a few seconds.
 
-**Disporre lo schermo.** In Windows apri Impostazioni, Sistema, Schermo, e trascina il riquadro del
-tablet dove si trova rispetto al monitor. La posizione viene ricordata.
+**Arrange the screen.** In Windows open Settings, System, Display, and drag the tablet's box to where it
+sits relative to your monitor. The position is remembered.
 
-**Usare il touch.** Windows lo considera un touchscreen vero:
+**Use touch.** Windows treats it as a real touchscreen:
 
-| Gesto | Effetto |
+| Gesture | Effect |
 |---|---|
-| Tocco | clic |
-| Pressione lunga, poi si alza il dito | clic destro |
-| Trascinamento | trascina o seleziona |
-| Due dita | scorrimento e zoom |
+| Tap | click |
+| Long press, then lift your finger | right click |
+| Drag | drag or select |
+| Two fingers | scroll and zoom |
 
-Il touch non agisce sulle finestre aperte come amministratore: è un limite di Windows.
+Touch does not work on windows opened as administrator: this is a Windows limit.
 
-**Chiudere.** Clic destro sull'icona, **Esci**. Il monitor virtuale si spegne.
+**Close.** Right-click the icon, **Exit**. The virtual monitor turns off.
 
-## Impostazioni
+## Settings
 
-Clic destro sull'icona, **Impostazioni**. Le modifiche valgono dal prossimo avvio.
+Right-click the icon, **Settings**. Changes apply from the next start.
 
-| Voce | A cosa serve | Valore iniziale |
+| Item | What it does | Initial value |
 |---|---|---|
-| Usa la risoluzione del tablet | se tolta, permette di scegliere larghezza e altezza | attiva |
-| Fotogrammi al secondo | fluidità, da 1 a 60 | 60 |
-| Bitrate massimo | qualità dell'immagine; abbassalo se il Wi-Fi è lento | 20 |
+| Use the tablet resolution | when unticked, you can choose width and height | ticked |
+| Frames per second | smoothness, 1 to 60 | 60 |
+| Maximum bitrate | picture quality; lower it if Wi-Fi is slow | 20 |
 
-## Se qualcosa non va
+## Troubleshooting
 
-**Il tablet resta su "in attesa del PC".**
+**The tablet stays on "Waiting for the PC".**
 
-1. Controlla che il programma sia aperto: deve esserci l'icona vicino all'orologio.
-2. Controlla che il **Debug wireless** sia ancora acceso. Android può spegnerlo dopo un riavvio o un cambio di rete.
-3. Apri **Impostazioni**: l'elenco in alto dice se il PC vede il tablet e in che stato è.
-4. Prova con il cavo USB.
+1. Check that the program is open: the icon must be next to the clock.
+2. Check that **Wireless debugging** is still on. Android may turn it off after a restart or a network change.
+3. Open **Settings**: the list at the top tells you whether the PC sees the tablet and in which state.
+4. Try the USB cable.
 
-**Il Wi-Fi non trova il tablet.** Le reti per ospiti e alcune reti aziendali impediscono ai dispositivi
-di vedersi. Usa la rete di casa o il cavo.
+**Wi-Fi does not find the tablet.** Guest networks and some company networks stop devices from seeing
+each other. Use your home network or the cable.
 
-**Il monitor virtuale resta acceso dopo la chiusura.** Da PowerShell, nella cartella del programma:
+**The virtual monitor stays on after closing.** From PowerShell, in the program folder:
 
 ```powershell
 .\TabletMonitor.exe --off
 ```
 
-**Serve capire cosa succede.** Il programma scrive un registro in `%APPDATA%\TabletMonitor\log.txt`.
+**You need to see what is happening.** The program writes a log in `%APPDATA%\TabletMonitor\log.txt`.
 
-## Sicurezza
+## Security
 
-Il Debug wireless permette ai PC abbinati di controllare il tablet. Tienilo acceso solo su reti di cui ti fidi.
+Wireless debugging lets paired PCs control the tablet. Keep it on only on networks you trust.
 
-## Per chi ha il codice sorgente
+## If you have the source code
 
-Per compilare servono .NET 10 SDK, Android Studio e Android platform-tools.
+Building requires the .NET 10 SDK, Android Studio and Android platform-tools.
 
-### Installare
+### Install
 
-Tablet collegato col cavo, poi da PowerShell:
+With the tablet plugged in, from PowerShell:
 
     powershell -ExecutionPolicy Bypass -File scripts\installa.ps1
 
-Il programma va in `%LOCALAPPDATA%\Programs\TabletMonitor` e parte con Windows. La prima volta chiede
-l'amministratore per il [driver del monitor virtuale](docs/driver.md). Per il Wi-Fi: [docs/wifi.md](docs/wifi.md).
+The program goes to `%LOCALAPPDATA%\Programs\TabletMonitor` and starts with Windows. The first time it asks
+for administrator rights for the [virtual monitor driver](docs/driver.md). For Wi-Fi: [docs/wifi.md](docs/wifi.md).
 
-Se la cartella `android` non c'è (il repository del solo programma PC), scarica `TabletMonitor.apk`
-dalla release dell'app Android e mettilo nella cartella principale prima di lanciare lo script.
+If there is no `android` folder (this repository holds only the PC program), download `TabletMonitor.apk`
+from the Android app release and put it in the root folder before running the script.
 
-### Versione portable
+### Portable version
 
     powershell -ExecutionPolicy Bypass -File scripts\portabile.ps1
 
-Crea `dist\TabletMonitor.exe`: un solo file, senza finestra, che si copia dove si vuole e si apre con un doppio clic.
-Sul PC devono esserci già il driver del monitor virtuale e sul tablet l'app: li mette `installa.ps1`.
-Le impostazioni restano in `%APPDATA%\TabletMonitor`.
+Builds `dist\TabletMonitor.exe`: a single file, without a window, that you can copy anywhere and double-click.
+The PC must already have the virtual monitor driver and the tablet the app: `installa.ps1` installs both.
+Settings stay in `%APPDATA%\TabletMonitor`.
 
-### Disinstallare
+### Uninstall
 
     powershell -ExecutionPolicy Bypass -File scripts\disinstalla.ps1
 
-Toglie programma, avvio automatico, impostazioni, driver e, se il tablet è collegato, l'app.
-Restano le chiavi di abbinamento di adb (`%USERPROFILE%\.android`).
+Removes the program, automatic start, settings, driver and, if the tablet is connected, the app.
+The adb pairing keys remain (`%USERPROFILE%\.android`).
 
-### Altro
+### Other
 
-- Se manca `C:\VirtualDisplayDriver\vdd_settings.xml`, il programma lo ricrea dalla copia del driver.
-- Per provare senza installare: `scripts\prova.ps1`.
+- If `C:\VirtualDisplayDriver\vdd_settings.xml` is missing, the program recreates it from the driver's copy.
+- To try without installing: `scripts\prova.ps1`.
 
-### Impostazioni nel file
+### Settings file
 
-I valori stanno in `%APPDATA%\TabletMonitor\settings.json`.
+Values are stored in `%APPDATA%\TabletMonitor\settings.json`.
 
-| Voce | Significato | Predefinito |
+| Item | Meaning | Default |
 |---|---|---|
-| `Width`, `Height` | risoluzione del monitor virtuale | quella del tablet |
-| `X`, `Y` | posizione sul desktop | a destra, ricordata |
-| `Fps` | fotogrammi al secondo, 1-60 | 60 |
-| `BitrateMbit` | bitrate massimo; scende da sé se il collegamento non tiene | 20 |
+| `Width`, `Height` | virtual monitor resolution | the tablet's |
+| `X`, `Y` | position on the desktop | on the right, remembered |
+| `Fps` | frames per second, 1-60 | 60 |
+| `BitrateMbit` | maximum bitrate; lowers itself if the link cannot keep up | 20 |

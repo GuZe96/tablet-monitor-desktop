@@ -88,7 +88,7 @@ public sealed class StreamServer
             }
             if (hello.Version != 1 || (hello.Codecs & 1) == 0 || !CryptographicOperations.FixedTimeEquals(hello.Token, _token))
             {
-                Console.WriteLine("Connessione rifiutata: versione, codec o token non validi");
+                Console.WriteLine("Connection refused: invalid version, codec or token");
                 client.Dispose();
                 return;
             }
@@ -159,7 +159,7 @@ public sealed class StreamServer
 
         void OnLost()
         {
-            Console.WriteLine("Monitor cambiato, riavvio la sessione");
+            Console.WriteLine("Monitor changed, restarting the session");
             cts.Cancel();
         }
 
@@ -244,7 +244,7 @@ public sealed class StreamServer
         catch (OperationCanceledException) { }
         catch (Exception e)
         {
-            Console.WriteLine($"Sessione chiusa: {e.Message}");
+            Console.WriteLine($"Session closed: {e.Message}");
             if (!started) failure = e.Message;
         }
         finally

@@ -1,25 +1,25 @@
-# Collegamento via Wi-Fi
+# Wi-Fi connection
 
-## Una volta sola
+## Only once
 
-1. PC e tablet sulla stessa rete.
-2. Sul tablet: Impostazioni > Opzioni sviluppatore > **Debug wireless**, acceso. Accettare "Consenti sempre su questa rete".
-3. **Abbina dispositivo con codice di abbinamento**, lasciando aperto il riquadro.
-4. Sul PC: icona vicino all'orologio > Impostazioni (oppure `scripts\abbina-wifi.ps1`), poi inserire l'indirizzo e il codice del riquadro.
+1. PC and tablet on the same network.
+2. On the tablet: Settings > Developer options > **Wireless debugging**, on. Accept "Always allow on this network".
+3. **Pair device with pairing code**, leaving the box open.
+4. On the PC: icon next to the clock > Settings (or `scripts\abbina-wifi.ps1`), then enter the address and code from the box.
 
-## Uso
+## Use
 
-Il programma usa il cavo se c'è, altrimenti cerca il tablet in rete (`adb mdns`) e poi prova l'ultimo
-indirizzo usato (`%APPDATA%\TabletMonitor\wifi.txt`). Il passaggio richiede pochi secondi.
+The program uses the cable if present, otherwise it looks for the tablet on the network (`adb mdns`) and then tries
+the last address used (`%APPDATA%\TabletMonitor\wifi.txt`). Switching takes a few seconds.
 
-## Se non lo trova
+## If it is not found
 
-- Il debug wireless si spegne al riavvio del tablet o al cambio di rete: riaccenderlo.
-  L'abbinamento resta valido.
-- Il firewall o la rete (ospiti, isolamento dei client) possono bloccare la ricerca: provare
-  `adb mdns services`, che deve elencare il tablet.
-- Controllare con `adb devices` che il tablet compaia come `device`.
+- Wireless debugging turns off when the tablet restarts or changes network: turn it on again.
+  The pairing stays valid.
+- The firewall or the network (guest, client isolation) can block discovery: try
+  `adb mdns services`, which must list the tablet.
+- Check with `adb devices` that the tablet shows as `device`.
 
-## Sicurezza
+## Security
 
-Il debug wireless permette ai PC abbinati di controllare il tablet: tenerlo acceso solo su reti fidate.
+Wireless debugging lets paired PCs control the tablet: keep it on only on trusted networks.
