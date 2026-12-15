@@ -4,6 +4,9 @@ using Vortice.MediaFoundation;
 
 // without --monitor it streams the virtual monitor, at the tablet resolution
 // usage: TabletMonitor [--monitor N] [--port P] [--bitrate Mbit] [--software] [--background] | --list | --off | --install-driver | --no-adb | --token | --record file.h264 [--seconds S]
+// at shutdown Windows refuses to start adb and shows an error: the child processes inherit this and stay silent
+SetErrorMode(1); // SEM_FAILCRITICALERRORS
+
 // started from a terminal it writes there; with a double-click or at Windows start it writes to the log file
 // with a double-click there is no output (handle 0), but .NET still considers it redirected
 bool console = AttachConsole(-1) || GetStdHandle(-11) != 0 && Console.IsOutputRedirected;
@@ -188,6 +191,9 @@ static extern bool AttachConsole(int process);
 
 [System.Runtime.InteropServices.DllImport("kernel32.dll")]
 static extern nint GetStdHandle(int handle);
+
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+static extern uint SetErrorMode(uint mode);
 
 static byte[] LoadToken()
 {
