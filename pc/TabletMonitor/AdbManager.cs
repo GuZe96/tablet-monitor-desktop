@@ -142,9 +142,13 @@ public sealed class AdbManager(
         return File.Exists(copy) ? copy : exe;
     }
 
+    /// <summary>Set when Windows is shutting down: starting a process then fails with error 0xC0000142.</summary>
+    public static volatile bool Stopping;
+
     /// <summary>Runs adb; past the time limit it kills it and reports the failure.</summary>
     public static async Task<(bool Ok, string Output)> Run(string exe, string[] args)
     {
+        if (Stopping) return (false, "");
         // without CreateNoWindow, when started in the background (no console) every adb opens a window
         var info = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         using var process = Process.Start(info)!;
@@ -166,6 +170,7 @@ public sealed class AdbManager(
     /// <summary>Starts the daemon without redirecting its output: it would inherit the pipes and reads would never end.</summary>
     public static void StartDaemon(string exe)
     {
+        if (Stopping) return;
         using var process = Process.Start(new ProcessStartInfo(exe, ["start-server"]) { UseShellExecute = false, CreateNoWindow = true })!;
         process.WaitForExit(10000);
     }

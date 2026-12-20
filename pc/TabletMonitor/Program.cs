@@ -96,6 +96,8 @@ var source = new CaptureSource(
     args.Contains("--software"));
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+// at shutdown stop starting adb at once: any new process dies with 0xC0000142
+Microsoft.Win32.SystemEvents.SessionEnding += (_, _) => { AdbManager.Stopping = true; cts.Cancel(); };
 
 if (Arg("--record") is { } path)
 {
