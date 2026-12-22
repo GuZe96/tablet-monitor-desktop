@@ -59,7 +59,9 @@ public sealed class StreamServerTests : IDisposable
     {
         while (true)
         {
-            var m = await Protocol.ReadAsync(s, _cts.Token);
+            Message? m;
+            // a server that closes before reading the last pong resets the connection: closed all the same
+            try { m = await Protocol.ReadAsync(s, _cts.Token); } catch (IOException) { return null; }
             if (m?.Type != MsgType.Ping) return m;
             // the tablet answers at once; the server may have closed in the meantime
             try { await Protocol.WriteAsync(s, MsgType.Pong, m.Payload, _cts.Token); } catch (IOException) { }
