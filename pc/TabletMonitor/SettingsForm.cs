@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Security.Cryptography;
 using System.Windows.Forms;
 
 namespace TabletMonitor;
@@ -15,6 +16,8 @@ public sealed class SettingsForm : Form
     readonly string _path;
     bool _syncing;
 
+    /// <summary>0 = extra monitor, 1 = copy of the main one.</summary>
+    public readonly ComboBox Shows = Choice(["An extra monitor (recommended)", "A copy of the main monitor"]);
     /// <summary>0 = same as the tablet, then <c>Sizes</c>, last = custom.</summary>
     public readonly ComboBox Resolution = Choice(["Same as the tablet (recommended)", .. Sizes.Select(s => $"{s.Width} x {s.Height}"), "Custom (see Advanced)"]);
     /// <summary><c>Qualities</c>, last = custom.</summary>
@@ -23,6 +26,7 @@ public sealed class SettingsForm : Form
     public readonly NumericUpDown MonitorHeight = Number(480, 4320);
     public readonly NumericUpDown Fps = Number(1, 60);
     public readonly NumericUpDown Bitrate = Number(1, 200);
+    public readonly CheckBox Startup = new() { Text = "Start with Windows", AutoSize = true, Margin = new(3, 14, 3, 3) };
 
     /// <param name="adb">null without adb: the connection sections are not shown.</param>
     public SettingsForm(string path, Func<string[], Task<(bool Ok, string Output)>>? adb = null)
@@ -35,6 +39,12 @@ public sealed class SettingsForm : Form
         Bitrate.Value = s.BitrateMbit;
         Resolution.SelectedIndex = s.Width is null ? 0 : SizeIndex();
         Quality.SelectedIndex = QualityIndex();
+        // the copy always has the shape of the main monitor
+        Shows.SelectedIndexChanged += (_, _) => Resolution.Enabled = MonitorWidth.Enabled = MonitorHeight.Enabled = Shows.SelectedIndex == 0;
+        Shows.SelectedIndex = s.CopyMain ? 1 : 0;
+        var starts = Autostart.Get();
+        Startup.Checked = string.Equals(starts, Autostart.Command, StringComparison.OrdinalIgnoreCase);
+        if (starts != null && !Startup.Checked) Startup.Text += " (now another copy of the program does: tick to use this one)";
 
         Resolution.SelectedIndexChanged += (_, _) => Sync(() =>
         {
@@ -56,16 +66,22 @@ public sealed class SettingsForm : Form
         if (adb != null) AddConnection(page, adb);
 
         page.Controls.Add(Heading("Screen"));
-        page.Controls.Add(Fields(("Resolution", Resolution), ("Quality", Quality)));
+        page.Controls.Add(Fields(("The tablet is", Shows), ("Resolution", Resolution), ("Quality", Quality)));
         AddHidden(page, "Advanced", Fields(("Width", MonitorWidth), ("Height", MonitorHeight),
             ("Frames per second", Fps), ("Maximum bitrate (Mbit/s)", Bitrate)));
+        page.Controls.Add(Startup);
 
         var save = new Button { Text = "Save and apply", DialogResult = DialogResult.OK, AutoSize = true, Padding = new(10, 3, 10, 3) };
         var close = new Button { Text = "Close", DialogResult = DialogResult.Cancel, AutoSize = true, Padding = new(10, 3, 10, 3) };
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Anchor = AnchorStyles.Right, Margin = new(0, 18, 0, 0) };
         buttons.Controls.AddRange([close, save]);
         page.Controls.Add(buttons);
-        save.Click += (_, _) => Apply();
+        bool startup = Startup.Checked;
+        save.Click += (_, _) =>
+        {
+            Apply();
+            if (Startup.Checked != startup) Autostart.Set(Startup.Checked);
+        };
 
         Controls.Add(page);
         AcceptButton = save;
@@ -91,6 +107,30 @@ public sealed class SettingsForm : Form
         page.Controls.Add(status);
         page.Controls.Add(hint);
 
+        Button Action(string text) => new() { Text = text, AutoSize = true, Padding = new(10, 3, 10, 3) };
+        // one command at a time: the button is disabled until adb answers
+        static async Task Run(Button button, Label result, Func<Task<string>> command)
+        {
+            button.Enabled = false;
+            result.Text = "Please wait…";
+            try { result.Text = await command(); }
+            catch (Exception e) { result.Text = e.Message; }
+            button.Enabled = true;
+        }
+
+        var apk = TabletApp.Carried();
+        string? tablet = null, compared = null; // the device to install on, and the one whose app has been compared
+        var install = Action("");
+        var installed = Note("");
+        install.Visible = false;
+        install.Click += async (_, _) =>
+        {
+            await Run(install, installed, () => TabletApp.Install(adb, tablet!, apk!));
+            compared = null;
+        };
+        page.Controls.Add(install);
+        page.Controls.Add(installed);
+
         page.Controls.Add(Heading("Connect your tablet"));
         var cable = new RadioButton { Text = "With a cable", AutoSize = true, Checked = true };
         var wireless = new RadioButton { Text = "Without a cable (Wi-Fi)", AutoSize = true };
@@ -110,38 +150,50 @@ public sealed class SettingsForm : Form
         wireless.CheckedChanged += (_, _) => (cableSteps.Visible, wifi.Visible) = (!wireless.Checked, wireless.Checked);
 
         var result = Note("");
-        // one command at a time: the button is disabled until adb answers
-        async Task Run(Button button, params string[] args)
+        async Task Send(Button button, params string[] args)
         {
-            if (args.Any(string.IsNullOrWhiteSpace)) { result.Text = "Fill in the boxes first."; return; }
-            button.Enabled = false;
-            result.Text = "Please wait…";
-            try { result.Text = Friendly((await adb(args)).Output); }
-            catch (Exception e) { result.Text = e.Message; }
-            button.Enabled = true;
+            if (args.Any(string.IsNullOrWhiteSpace)) result.Text = "Fill in the boxes first.";
+            else await Run(button, result, async () => Friendly((await adb(args)).Output));
         }
-        Button Action(string text) => new() { Text = text, AutoSize = true, Padding = new(10, 3, 10, 3) };
+
+        // the tablet reads name and password here, then announces itself on the network with that name
+        const string Letters = "abcdefghijkmnpqrstuvwxyz23456789";
+        var pairName = "tm-" + RandomNumberGenerator.GetString(Letters, 8);
+        var password = RandomNumberGenerator.GetString(Letters, 12);
+        string? answered = null;
+        async Task PairByQr()
+        {
+            if (await AdbManager.Announced(adb, pairName, "pairing") is not { } found || found == answered) return;
+            answered = found;
+            result.Text = "Please wait…";
+            result.Text = Friendly((await adb(["pair", found, password])).Output);
+        }
+        wifi.Controls.Add(Note("PC and tablet must be on the same Wi-Fi.\n" +
+            "1. On the tablet open Developer options > Wireless debugging.\n" +
+            "2. Tap \"Pair device with QR code\" and point the tablet at this:"));
+        var qr = new PictureBox { Image = QrCode.Draw($"WIFI:T:ADB;S:{pairName};P:{password};;", 8), Size = new(220, 220), SizeMode = PictureBoxSizeMode.Zoom, AccessibleName = "QR code to pair the tablet" };
+        qr.Disposed += (_, _) => qr.Image.Dispose();
+        wifi.Controls.Add(qr);
+        wifi.Controls.Add(result);
 
         var pairAddress = new TextBox { Width = 200, PlaceholderText = "192.168.1.20:37123" };
         var code = new TextBox { Width = 200, PlaceholderText = "123456" };
         var pair = Action("Pair");
-        pair.Click += async (_, _) => await Run(pair, "pair", pairAddress.Text.Trim(), code.Text.Trim());
-        wifi.Controls.Add(Note("PC and tablet must be on the same Wi-Fi.\n" +
-            "1. On the tablet open Developer options > Wireless debugging.\n" +
-            "2. Tap \"Pair device with pairing code\" and leave that box open.\n" +
-            "3. Copy here what the box shows, then press Pair."));
-        wifi.Controls.Add(Fields(("Address", pairAddress), ("Code", code)));
-        wifi.Controls.Add(pair);
+        pair.Click += async (_, _) => await Send(pair, "pair", pairAddress.Text.Trim(), code.Text.Trim());
+        var typed = Column();
+        typed.Controls.Add(Note("Tap \"Pair device with pairing code\", leave that box open, copy here what it shows and press Pair."));
+        typed.Controls.Add(Fields(("Address", pairAddress), ("Code", code)));
+        typed.Controls.Add(pair);
+        AddHidden(wifi, "The camera does not read it? Type a code", typed);
 
         var address = new TextBox { Width = 200, PlaceholderText = "192.168.1.20:41555" };
         var connect = Action("Connect");
-        connect.Click += async (_, _) => await Run(connect, "connect", address.Text.Trim());
+        connect.Click += async (_, _) => await Send(connect, "connect", address.Text.Trim());
         var manual = Column();
         manual.Controls.Add(Note("Type the address shown on the main Wireless debugging screen (not the pairing box)."));
         manual.Controls.Add(Fields(("Address", address)));
         manual.Controls.Add(connect);
         AddHidden(wifi, "Paired but it does not connect?", manual);
-        wifi.Controls.Add(result);
 
         var timer = new System.Windows.Forms.Timer { Interval = 2000 };
         bool busy = false;
@@ -151,11 +203,26 @@ public sealed class SettingsForm : Form
             busy = true;
             try
             {
-                var (ok, title, advice) = Status(AdbManager.ParseDevices((await adb(["devices", "-l"])).Output));
+                var devices = AdbManager.ParseDevices((await adb(["devices", "-l"])).Output);
+                var found = await AdbManager.FindTablet(adb, devices);
+                var (ok, title, advice) = Status(devices, found);
+                bool other = false;
+                if (install.Enabled && apk != null && found is (var device, var hasApp))
+                {
+                    tablet = device.Serial;
+                    other = hasApp && (compared == tablet ? install.Visible : await TabletApp.Differs(adb, tablet, apk));
+                    compared = hasApp ? tablet : null;
+                }
                 if (IsDisposed) return;
                 status.Text = $"● {title}";
                 status.ForeColor = ok ? Color.SeaGreen : Color.DarkOrange;
                 hint.Text = advice;
+                if (install.Enabled)
+                {
+                    install.Visible = apk != null && found != null && (other || !found.Value.HasApp);
+                    install.Text = other ? "Update the app on the tablet" : "Install the app on the tablet";
+                }
+                if (wifi.Visible) await PairByQr();
             }
             catch (Exception e) { hint.Text = e.Message; }
             finally { busy = false; }
@@ -166,11 +233,13 @@ public sealed class SettingsForm : Form
     }
 
     /// <summary>What adb sees, in words: whether it is fine and what to do.</summary>
-    public static (bool Ok, string Title, string Hint) Status(IReadOnlyList<AdbDevice> devices)
+    public static (bool Ok, string Title, string Hint) Status(IReadOnlyList<AdbDevice> devices, (AdbDevice Device, bool HasApp)? found)
     {
-        if (AdbManager.Select(devices) is { } ready)
-            return (true, ready.Usb ? "Tablet connected by cable" : "Tablet connected via Wi-Fi",
-                "If the tablet still says \"Waiting for your PC\", open Tablet Monitor on it.");
+        if (found is (var ready, var hasApp))
+            return hasApp
+                ? (true, ready.Usb ? "Tablet connected by cable" : "Tablet connected via Wi-Fi",
+                    "If the tablet still says \"Waiting for your PC\", open Tablet Monitor on it.")
+                : (false, "The app is missing on the tablet", "The tablet is connected, but it needs the Tablet Monitor app.");
         if (devices.Any(d => d.State == "unauthorized"))
             return (false, "Allow this PC on the tablet", "Unlock the tablet and tap Allow on the USB debugging message.");
         if (devices.Count > 0)
@@ -200,6 +269,7 @@ public sealed class SettingsForm : Form
             Height = tabletSize ? null : (int)MonitorHeight.Value,
             Fps = (int)Fps.Value,
             BitrateMbit = (int)Bitrate.Value,
+            CopyMain = Shows.SelectedIndex == 1,
         }).Save(_path);
     }
 

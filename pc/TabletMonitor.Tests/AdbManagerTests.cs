@@ -128,6 +128,45 @@ public class AdbManagerTests
     }
 
     [Fact]
+    public async Task A_refused_key_is_given_again_only_once_until_a_tablet_connects()
+    {
+        _adb.Devices = [(Usb, "device")];
+        var manager = Manager();
+        await manager.TickAsync();
+        manager.SendKeyAgain();
+        await manager.TickAsync();
+        Assert.Equal(2, _adb.Starts(Usb));
+        manager.SendKeyAgain(); // still refused: something else is wrong
+        await manager.TickAsync();
+        Assert.Equal(2, _adb.Starts(Usb));
+        manager.Connected();
+        manager.SendKeyAgain();
+        await manager.TickAsync();
+        Assert.Equal(3, _adb.Starts(Usb));
+        manager.WakeTablet(); // the PC was asleep
+        await manager.TickAsync();
+        Assert.Equal(4, _adb.Starts(Usb));
+    }
+
+    [Fact]
+    public async Task Finds_the_tablet_with_the_app_before_the_phone_on_the_cable()
+    {
+        _adb.WithoutApp.Add("PHONE");
+        AdbDevice phone = new("PHONE", true, "device"), tablet = new(Wifi, false, "device");
+        Assert.Equal((tablet, true), await AdbManager.FindTablet(_adb.Run, [phone, tablet]));
+        Assert.Equal((phone, false), await AdbManager.FindTablet(_adb.Run, [phone]));
+        Assert.Null(await AdbManager.FindTablet(_adb.Run, [new(Usb, true, "unauthorized")]));
+    }
+
+    [Fact]
+    public async Task Finds_the_tablet_that_read_the_qr_code()
+    {
+        _adb.Mdns += $"tm-abc\t_adb-tls-pairing._tcp\t192.168.1.20:40000\ntm-abc\t_adb-tls-connect._tcp\t{Wifi}\n";
+        Assert.Equal("192.168.1.20:40000", await AdbManager.Announced(_adb.Run, "tm-abc", "pairing"));
+        Assert.Null(await AdbManager.Announced(_adb.Run, "tm-xyz", "pairing"));
+    }
+
+    [Fact]
     public async Task Remembers_the_address_of_a_tablet_found_with_mdns()
     {
         var serial = $"adb-{Usb}-abc._adb-tls-connect._tcp";

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Win32;
 
 namespace TabletMonitor;
 
@@ -14,6 +15,8 @@ public record Settings
     public int? Height { get; init; }
     public int Fps { get; init; } = 60;
     public int BitrateMbit { get; init; } = 20;
+    /// <summary>The tablet shows a copy of the main monitor instead of being an extra one.</summary>
+    public bool CopyMain { get; init; }
 
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
@@ -47,5 +50,27 @@ public record Settings
     public static void SavePosition(string path, int x, int y)
     {
         if (Read(path) is { } s && (s.X, s.Y) != (x, y)) (s with { X = x, Y = y }).Save(path);
+    }
+}
+
+/// <summary>What starts with Windows for this user.</summary>
+public static class Autostart
+{
+    const string Name = "TabletMonitor", Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    public static string Command => $"\"{Environment.ProcessPath}\" --background";
+
+    /// <summary>The command that runs now, possibly of another copy of the program; null if there is none.</summary>
+    public static string? Get(string key = Run)
+    {
+        using var run = Registry.CurrentUser.OpenSubKey(key);
+        return run?.GetValue(Name) as string;
+    }
+
+    public static void Set(bool on, string key = Run)
+    {
+        using var run = Registry.CurrentUser.CreateSubKey(key);
+        if (on) run.SetValue(Name, Command);
+        else run.DeleteValue(Name, false);
     }
 }

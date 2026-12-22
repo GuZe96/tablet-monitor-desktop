@@ -20,7 +20,8 @@ if (Test-Path "$env:ProgramFiles\TabletMonitor\driver") {
     if ($p.ExitCode -ne 0) { Write-Warning "Driver not removed: see $env:TEMP\remove-driver.log" }
 }
 
-foreach ($folder in $dir, "$env:APPDATA\TabletMonitor") {
+# the last two belong to the single-file program: adb next to its settings, and what old versions unpacked
+foreach ($folder in $dir, "$env:APPDATA\TabletMonitor", "$env:LOCALAPPDATA\TabletMonitor", "$env:TEMP\.net\TabletMonitor") {
     if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
 }
 'Uninstall complete.'

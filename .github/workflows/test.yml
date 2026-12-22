@@ -1,0 +1,17 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      # that test needs a monitor on a real graphics card, which GitHub's computers do not have
+      - run: dotnet test pc/TabletMonitor.Tests --filter "FullyQualifiedName!~Software_encoder"

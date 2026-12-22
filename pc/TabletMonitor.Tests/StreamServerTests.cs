@@ -13,12 +13,17 @@ public sealed class StreamServerTests : IDisposable
     /// <summary>Fake source: produces a keyframe only when asked, like a still screen.</summary>
     class FakeSource : IFrameSource
     {
-        public int KeyframeRequests, Congestions;
+        public int KeyframeRequests, Congestions, StartDelayMs;
         public void Congested() => Interlocked.Increment(ref Congestions);
         public event Action<byte[], long, bool>? Encoded;
         public event Action? Lost;
         public void Lose() => Lost?.Invoke();
-        public StreamConfig Start(Hello hello) => new(1280, 720, 60);
+        public string? Broken;
+        public StreamConfig Start(Hello hello)
+        {
+            Thread.Sleep(StartDelayMs);
+            return Broken is null ? new(1280, 720, 60) : throw new InvalidOperationException(Broken);
+        }
         public void Stop() { }
         public void RequestKeyframe()
         {
@@ -56,6 +61,8 @@ public sealed class StreamServerTests : IDisposable
         {
             var m = await Protocol.ReadAsync(s, _cts.Token);
             if (m?.Type != MsgType.Ping) return m;
+            // the tablet answers at once; the server may have closed in the meantime
+            try { await Protocol.WriteAsync(s, MsgType.Pong, m.Payload, _cts.Token); } catch (IOException) { }
         }
     }
 
@@ -95,8 +102,13 @@ public sealed class StreamServerTests : IDisposable
         var good = await Connect();
         await Next(good); await Next(good);
 
+        int refused = 0;
+        _server.KeyRefused += () => refused++;
         var wrongToken = await Connect(new byte[16]);
+        var bye = await Next(wrongToken);
+        Assert.Equal((MsgType.Bye, ByeReason.WrongKey), (bye!.Type, bye.Payload[0]));
         Assert.Null(await Next(wrongToken));
+        Assert.Equal(1, refused);
 
         var junk = new TcpClient();
         await junk.ConnectAsync(IPAddress.Loopback, _server.Port, _cts.Token);
@@ -118,6 +130,72 @@ public sealed class StreamServerTests : IDisposable
         var second = await Connect();
         Assert.Equal(MsgType.Config, (await Next(second))!.Type);
         Assert.Null(await Next(first));
+    }
+
+    [Fact]
+    public async Task Connections_reset_before_being_accepted_do_not_stop_the_server()
+    {
+        for (int i = 0; i < 1000; i++)
+        {
+            using var s = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { LingerState = new LingerOption(true, 0) };
+            try { s.Connect(IPAddress.Loopback, _server.Port); } catch (SocketException) { }
+        }
+        Assert.False(_run.IsCompleted);
+        Assert.Equal(MsgType.Config, (await Next(await Connect()))!.Type);
+    }
+
+    [Fact]
+    public async Task A_slow_start_does_not_silence_the_server()
+    {
+        _source.StartDelayMs = 3000;
+        var s = await Connect();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(MsgType.Ping, (await Protocol.ReadAsync(s, _cts.Token))!.Type);
+        Assert.True(clock.ElapsedMilliseconds < 1000, $"first ping after {clock.ElapsedMilliseconds} ms");
+        Assert.Equal(MsgType.Config, (await Next(s))!.Type);
+    }
+
+    [Fact]
+    public async Task If_the_monitor_does_not_start_the_tablet_is_told_and_can_try_again()
+    {
+        _source.Broken = "no driver";
+        string? shown = null;
+        _server.StartFailed += text => shown = text;
+        var s = await Connect();
+        var bye = await Next(s);
+        Assert.Equal((MsgType.Bye, ByeReason.StartFailed), (bye!.Type, bye.Payload[0]));
+        _source.Broken = null;
+        Assert.Equal(MsgType.Config, (await Next(await Connect()))!.Type);
+        Assert.Equal("no driver", shown);
+    }
+
+    [Fact]
+    public async Task While_the_link_is_stuck_frames_are_skipped_and_the_keyframe_waits_for_the_answer()
+    {
+        var s = await Connect();
+        await Next(s); await Next(s);
+        _source.Emit([1], 100); // takes a ping along
+        Message ping;
+        do ping = (await Protocol.ReadAsync(s, _cts.Token))!; while (ping.Type != MsgType.Ping);
+        await Task.Delay(300); // no answer: the link looks stuck
+        int asked = _source.KeyframeRequests;
+        _source.Emit([1], 101);
+        await Task.Delay(100);
+        Assert.Equal(1, _source.Congestions);
+        Assert.Equal(asked, _source.KeyframeRequests);
+        await Protocol.WriteAsync(s, MsgType.Pong, ping.Payload, _cts.Token);
+        Message? m;
+        do m = await Next(s); while (m!.Payload[8] != 1);
+        Assert.Equal(asked + 1, _source.KeyframeRequests);
+    }
+
+    [Fact]
+    public async Task A_tablet_that_stops_answering_is_disconnected()
+    {
+        var gone = new TaskCompletionSource();
+        _server.ClientDisconnected += gone.SetResult;
+        await Connect(); // reads nothing, answers nothing
+        await gone.Task.WaitAsync(TimeSpan.FromSeconds(14));
     }
 
     [Fact]

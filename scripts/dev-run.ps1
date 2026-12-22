@@ -15,19 +15,14 @@ $adb = (Get-Command adb -ErrorAction SilentlyContinue).Source
 if (-not $adb) { $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" }
 $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
 if (-not $dotnet) { $dotnet = "$env:ProgramFiles\dotnet\dotnet.exe" }
-$env:JAVA_HOME = "$env:ProgramFiles\Android\Android Studio\jbr"
 
 # a running server would keep the file and the port busy
 Get-Process TabletMonitor -ErrorAction SilentlyContinue | Stop-Process -Force
 
 Invoke-Checked $dotnet build "$root\pc\TabletMonitor" -v q --nologo
-# with the Android sources the app is built; otherwise TabletMonitor.apk from the app release is needed
+# the app from its release, or just built in its repository next to this one (release.ps1)
 $apk = "$root\TabletMonitor.apk"
-if (Test-Path "$root\android") {
-    Push-Location "$root\android"
-    try { Invoke-Checked .\gradlew.bat assembleDebug -q } finally { Pop-Location }
-    $apk = "$root\android\app\build\outputs\apk\debug\app-debug.apk"
-}
+if (-not (Test-Path $apk)) { $apk = "$root\..\tablet-monitor-android\TabletMonitor.apk" }
 
 $pc = "$root\pc\TabletMonitor\bin\Debug\net10.0-windows10.0.22621.0\TabletMonitor.exe"
 # with cable and Wi-Fi together adb needs to be told which: cable first

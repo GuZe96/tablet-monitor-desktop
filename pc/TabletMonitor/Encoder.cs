@@ -42,6 +42,8 @@ public sealed class Encoder : IDisposable
     byte[] _sequenceHeader = [];
 
     public string Name { get; private set; } = "";
+    /// <summary>It gave up by itself (for example the graphics driver restarted): it must be recreated.</summary>
+    public bool Stopped { get; private set; }
 
     /// <summary>(Annex B access unit, timestamp µs, keyframe)</summary>
     public event Action<byte[], long, bool>? Encoded;
@@ -54,17 +56,25 @@ public sealed class Encoder : IDisposable
         _fps = fps;
         _videoDevice = device.QueryInterface<ID3D11VideoDevice>();
         _videoContext = device.ImmediateContext.QueryInterface<ID3D11VideoContext>();
-        for (int i = 0; i < RingSize; i++)
-            _ring[i] = device.CreateTexture2D(new Texture2DDescription(Format.NV12, (uint)width, (uint)height, 1, 1, BindFlags.RenderTarget));
-        if (!software)
+        try
         {
-            try { CreateHardware(bitrate); }
-            catch (Exception e) { Console.WriteLine($"{e.Message} Switching to the software encoder."); }
+            for (int i = 0; i < RingSize; i++)
+                _ring[i] = device.CreateTexture2D(new Texture2DDescription(Format.NV12, (uint)width, (uint)height, 1, 1, BindFlags.RenderTarget));
+            if (!software)
+            {
+                try { CreateHardware(bitrate); }
+                catch (Exception e) { Console.WriteLine($"{e.Message} Switching to the software encoder."); }
+            }
+            if (_transform == null) CreateSoftware(bitrate);
+            _transform!.ProcessMessage(TMessageType.MessageNotifyBeginStreaming, UIntPtr.Zero);
+            _transform.ProcessMessage(TMessageType.MessageNotifyStartOfStream, UIntPtr.Zero);
+            _eventThread?.Start();
         }
-        if (_transform == null) CreateSoftware(bitrate);
-        _transform!.ProcessMessage(TMessageType.MessageNotifyBeginStreaming, UIntPtr.Zero);
-        _transform.ProcessMessage(TMessageType.MessageNotifyStartOfStream, UIntPtr.Zero);
-        if (_eventThread != null) _eventThread.Start();
+        catch
+        {
+            Release(); // the tablet tries again every few seconds: the memory would only grow
+            throw;
+        }
     }
 
     void CreateHardware(int bitrate)
@@ -80,9 +90,10 @@ public sealed class Encoder : IDisposable
         foreach (var activate in activates)
         {
             string name = activate.GetString(TransformAttributeKeys.MftFriendlyNameAttribute);
+            IMFTransform? transform = null;
             try
             {
-                var transform = activate.ActivateObject<IMFTransform>();
+                transform = activate.ActivateObject<IMFTransform>();
                 transform.Attributes.Set(TransformAttributeKeys.TransformAsyncUnlock, 1u).CheckError();
                 // fails for the encoder of a GPU other than the device's
                 transform.ProcessMessage(TMessageType.MessageSetD3DManager, (UIntPtr)(nuint)_manager.NativePointer);
@@ -91,7 +102,11 @@ public sealed class Encoder : IDisposable
                 Name = name;
                 break;
             }
-            catch (Exception e) { errors.Add($"{name}: {e.Message}"); }
+            catch (Exception e)
+            {
+                errors.Add($"{name}: {e.Message}");
+                transform?.Dispose();
+            }
         }
         if (_transform == null)
             throw new InvalidOperationException("No usable hardware H.264 encoder. " + string.Join(" | ", errors));
@@ -316,7 +331,9 @@ public sealed class Encoder : IDisposable
         }
         catch (Exception e)
         {
-            if (!_disposed) Console.WriteLine($"Encoder stopped: {e.Message}");
+            if (_disposed) return;
+            Stopped = true;
+            Console.WriteLine($"Encoder stopped: {e.Message}");
         }
     }
 
@@ -367,15 +384,25 @@ public sealed class Encoder : IDisposable
     public void Dispose()
     {
         lock (_lock) _disposed = true;
-        _transform.ProcessMessage(TMessageType.MessageNotifyEndOfStream, UIntPtr.Zero);
-        _transform.ProcessMessage(TMessageType.MessageCommandDrain, UIntPtr.Zero);
+        try
+        {
+            _transform.ProcessMessage(TMessageType.MessageNotifyEndOfStream, UIntPtr.Zero);
+            _transform.ProcessMessage(TMessageType.MessageCommandDrain, UIntPtr.Zero);
+        }
+        catch (SharpGenException) { } // an encoder that died by itself refuses: the memory must be released anyway
         _eventThread?.Join(1000);
+        Release();
+    }
+
+    void Release()
+    {
         _events?.Dispose();
-        _transform.Dispose();
+        if (_codec != null) Marshal.ReleaseComObject(_codec); // otherwise it keeps the whole encoder alive until a garbage collection
+        _transform?.Dispose();
         _manager?.Dispose();
         _staging?.Dispose();
         DisposeProcessor();
-        foreach (var texture in _ring) texture.Dispose();
+        foreach (var texture in _ring) texture?.Dispose();
         _videoContext.Dispose();
         _videoDevice.Dispose();
     }

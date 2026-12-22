@@ -4,8 +4,12 @@
 
 1. PC and tablet on the same network.
 2. On the tablet: Settings > Developer options > **Wireless debugging**, on. Accept "Always allow on this network".
-3. **Pair device with pairing code**, leaving the box open.
-4. On the PC: icon next to the clock > Settings (or `scripts\pair-wifi.ps1`), then enter the address and code from the box.
+3. On the PC: icon next to the clock > Settings > **Without a cable (Wi-Fi)**.
+4. On the tablet: **Pair device with QR code**, and point it at the PC.
+
+The QR code holds a name and a password made up when the window opens. The tablet announces itself on the network
+with that name (`_adb-tls-pairing._tcp`) and the program answers with `adb pair` and the password.
+Without a camera: **Pair device with pairing code**, then type the address and code in Settings or in `scripts\pair-wifi.ps1`.
 
 ## Use
 

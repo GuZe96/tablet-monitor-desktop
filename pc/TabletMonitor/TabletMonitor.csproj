@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>1.4.2</Version>
+    <Version>1.5.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
@@ -30,10 +30,23 @@
     <EmbeddedResource Include="..\..\scripts\install-driver.ps1" LogicalName="install-driver.ps1" />
   </ItemGroup>
 
-  <!-- adb next to the program, with its licence -->
-  <ItemGroup>
-    <None Include="$(LOCALAPPDATA)\Android\Sdk\platform-tools\adb.exe;$(LOCALAPPDATA)\Android\Sdk\platform-tools\AdbWin*.dll;$(LOCALAPPDATA)\Android\Sdk\platform-tools\NOTICE.txt"
-          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  <!-- the tablet app, to install it from the program: from the release, or just built next to this repository -->
+  <PropertyGroup>
+    <Apk Condition="Exists('..\..\TabletMonitor.apk')">..\..\TabletMonitor.apk</Apk>
+    <Apk Condition="'$(Apk)' == '' and Exists('..\..\..\tablet-monitor-android\TabletMonitor.apk')">..\..\..\tablet-monitor-android\TabletMonitor.apk</Apk>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Apk)' != ''">
+    <EmbeddedResource Include="$(Apk)" LogicalName="TabletMonitor.apk" />
+  </ItemGroup>
+
+  <!-- adb with its licence: next to the program, or inside it in the single file (see AdbManager.ExtractAdb) -->
+  <PropertyGroup>
+    <PlatformTools>$(LOCALAPPDATA)\Android\Sdk\platform-tools</PlatformTools>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(PlatformTools)\adb.exe')">
+    <Adb Include="$(PlatformTools)\adb.exe;$(PlatformTools)\AdbWin*.dll;$(PlatformTools)\NOTICE.txt" />
+    <EmbeddedResource Include="@(Adb)" LogicalName="%(Filename)%(Extension)" Condition="'$(PublishSingleFile)' == 'true'" />
+    <None Include="@(Adb)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="'$(PublishSingleFile)' != 'true'" />
   </ItemGroup>
 
 </Project>

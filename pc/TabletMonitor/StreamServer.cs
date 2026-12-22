@@ -25,6 +25,8 @@ public interface IFrameSource
 public sealed class StreamServer
 {
     const int MaxQueued = 3; // beyond this the tablet is late: better to skip than to pile up
+    const int LateMs = 150; // a ping without an answer for this long: the frames before it are stuck on the way
+    const int SilentMs = 10_000; // the tablet answers every ping: after this it is gone
 
     readonly byte[] _token;
     readonly IFrameSource _source;
@@ -37,6 +39,8 @@ public sealed class StreamServer
     public event Action<Touch>? Touched;
     /// <summary>The session is over: whoever injects touch must release the buttons.</summary>
     public event Action? ClientDisconnected;
+    /// <summary>The tablet has another key: its app was reinstalled or belongs to another PC.</summary>
+    public event Action? KeyRefused;
     /// <summary>Streaming did not start: the reason, to show the user.</summary>
     public event Action<string>? StartFailed;
     public double RoundTripMs { get; private set; }
@@ -57,7 +61,12 @@ public sealed class StreamServer
     {
         try
         {
-            while (true) _ = Handle(await _listener.AcceptTcpClientAsync(ct), ct);
+            while (true)
+            {
+                try { _ = Handle(await _listener.AcceptTcpClientAsync(ct), ct); }
+                // reset before being accepted: wait for the next one
+                catch (SocketException e) { Console.WriteLine($"Connection lost before the start: {e.Message}"); }
+            }
         }
         catch (OperationCanceledException) { }
         finally
@@ -86,10 +95,13 @@ public sealed class StreamServer
                 if (m?.Type != MsgType.Hello) { client.Dispose(); return; }
                 hello = Hello.Parse(m.Payload);
             }
-            if (hello.Version != 1 || (hello.Codecs & 1) == 0 || !CryptographicOperations.FixedTimeEquals(hello.Token, _token))
+            bool version = hello.Version == 1 && (hello.Codecs & 1) != 0;
+            if (!version || !CryptographicOperations.FixedTimeEquals(hello.Token, _token))
             {
-                Console.WriteLine("Connection refused: invalid version, codec or token");
+                Console.WriteLine($"Connection refused: {(version ? "wrong key" : "the tablet app has another version")}");
+                await Protocol.WriteAsync(stream, MsgType.Bye, new[] { version ? ByeReason.WrongKey : ByeReason.WrongVersion }, ct);
                 client.Dispose();
+                if (version) KeyRefused?.Invoke();
                 return;
             }
 
@@ -116,27 +128,41 @@ public sealed class StreamServer
         var signal = new SemaphoreSlim(0);
         int frames = 0;
         bool waitingKey = true;
+        bool keyOwed = false; // to be asked when the link has emptied: before that it would only add to the queue
+        long pinged = 0, unanswered = 0; // when the last ping left, and the one still without an answer
+        static double Since(long timestamp) => Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds;
 
-        void Send(byte type, byte[] payload, bool key = false)
+        void Send(byte type, byte[] payload)
         {
-            lock (queue) queue.Enqueue((type, payload, key));
+            lock (queue) queue.Enqueue((type, payload, false));
             signal.Release();
+        }
+
+        // call with the queue locked; one at a time, so the answer says that everything before it has arrived
+        void Ping()
+        {
+            if (unanswered != 0) return;
+            pinged = unanswered = Stopwatch.GetTimestamp();
+            var now = new byte[8];
+            BinaryPrimitives.WriteInt64BigEndian(now, pinged);
+            Send(MsgType.Ping, now);
         }
 
         void OnEncoded(byte[] data, long timestampUs, bool key)
         {
-            bool askKey = false;
+            bool late = false;
             lock (queue)
             {
                 if (waitingKey && !key) return;
-                if (!key && frames >= MaxQueued)
+                if (!key && (frames >= MaxQueued || unanswered != 0 && Since(unanswered) > LateMs))
                 {
                     // drops the queued frames, keeps ping/pong
                     var keep = queue.Where(q => q.Type != MsgType.Frame).ToArray();
                     queue.Clear();
                     foreach (var q in keep) queue.Enqueue(q);
                     frames = 0;
-                    waitingKey = askKey = true;
+                    waitingKey = keyOwed = late = true;
+                    Ping();
                 }
                 else
                 {
@@ -147,14 +173,11 @@ public sealed class StreamServer
                     data.CopyTo(payload, 9);
                     queue.Enqueue((MsgType.Frame, payload, key));
                     frames++;
+                    signal.Release();
+                    if (Since(pinged) > 50) Ping();
                 }
             }
-            if (askKey)
-            {
-                _source.Congested();
-                _source.RequestKeyframe();
-            }
-            else signal.Release();
+            if (late) _source.Congested();
         }
 
         void OnLost()
@@ -165,15 +188,10 @@ public sealed class StreamServer
 
         var stream = client.GetStream();
         var ct = cts.Token;
-        bool started = false;
         string? failure = null;
         try
         {
-            var config = _source.Start(hello);
-            started = true;
-            _source.Encoded += OnEncoded;
-            _source.Lost += OnLost;
-            _source.RequestKeyframe();
+            StreamConfig config = null!;
 
             async Task Sender()
             {
@@ -221,7 +239,10 @@ public sealed class StreamServer
                             break;
                         case MsgType.Pong when m.Payload.Length == 8:
                             long sent = BinaryPrimitives.ReadInt64BigEndian(m.Payload);
-                            RoundTripMs = Stopwatch.GetElapsedTime(sent).TotalMilliseconds;
+                            RoundTripMs = Since(sent);
+                            bool ask;
+                            lock (queue) (ask, keyOwed, unanswered) = (keyOwed, false, 0);
+                            if (ask) _source.RequestKeyframe();
                             break;
                     }
                 }
@@ -231,29 +252,46 @@ public sealed class StreamServer
             {
                 while (true)
                 {
-                    var now = new byte[8];
-                    BinaryPrimitives.WriteInt64BigEndian(now, Stopwatch.GetTimestamp());
-                    Send(MsgType.Ping, now);
+                    lock (queue)
+                    {
+                        if (unanswered != 0 && Since(unanswered) > SilentMs) throw new IOException("the tablet does not answer");
+                        Ping();
+                    }
                     await Task.Delay(1000, ct);
                 }
             }
 
-            var first = await Task.WhenAny(Sender(), Receiver(), Pinger());
-            await first;
+            // turning the monitor on can take longer than the 5 s the tablet waits: the ping goes out meanwhile
+            var receiver = Receiver();
+            var first = Task.WhenAny(Sender(), receiver, Pinger());
+            try { config = await Task.Run(() => _source.Start(hello)); }
+            catch (Exception e)
+            {
+                failure = e.Message;
+                Send(MsgType.Bye, [ByeReason.StartFailed]);
+                // the tablet closes when it has read it: closing first could throw it away
+                await Task.WhenAny(receiver, Task.Delay(1000, ct));
+                throw;
+            }
+            _source.Encoded += OnEncoded;
+            _source.Lost += OnLost;
+            _source.RequestKeyframe();
+            await await first;
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
         {
             Console.WriteLine($"Session closed: {e.Message}");
-            if (!started) failure = e.Message;
         }
         finally
         {
             cts.Cancel();
             _source.Encoded -= OnEncoded;
             _source.Lost -= OnLost;
-            if (started) _source.Stop();
             client.Dispose();
+            // if this throws, _currentTask fails and no tablet is served any more
+            try { _source.Stop(); }
+            catch (Exception e) { Console.WriteLine($"Streaming not closed cleanly: {e.Message}"); }
             ClientDisconnected?.Invoke();
             if (failure != null) StartFailed?.Invoke(failure);
         }

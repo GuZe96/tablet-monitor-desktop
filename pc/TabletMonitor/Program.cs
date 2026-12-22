@@ -62,21 +62,30 @@ bool record = Arg("--record") is not null;
 using var single = new Mutex(true, @"Local\TabletMonitor", out bool first);
 if (!record && !first)
 {
-    Console.WriteLine("Tablet Monitor is already running (look for the icon next to the clock)");
+    const string running = "Tablet Monitor is already running: look for the icon next to the clock.";
+    if (args.Length == 0 && !console) System.Windows.Forms.MessageBox.Show(running, "Tablet Monitor");
+    else Console.WriteLine(running);
     return;
 }
 
 if (toLog)
 {
-    var log = TextWriter.Synchronized(new StreamWriter(Path.Combine(DataFolder(), "log.txt")) { AutoFlush = true });
+    var logFile = Path.Combine(DataFolder(), "log.txt");
+    // the log of the previous run stays: after a crash it is the only trace
+    if (File.Exists(logFile)) File.Move(logFile, Path.Combine(DataFolder(), "log.old.txt"), true);
+    var log = TextWriter.Synchronized(new TimedLog(logFile) { AutoFlush = true });
     Console.SetOut(log);
     // without a window an error that closes the program would be lost
     AppDomain.CurrentDomain.UnhandledException += (_, e) => log.WriteLine(e.ExceptionObject);
 }
 
-if (virtualMonitor && !VirtualDisplay.Installed()) DriverInstaller.Offer();
+// up to version 1.4.2 the single file unpacked itself here, about 140 MB for every version, and never cleaned up
+if (!record)
+    try { Directory.Delete(Path.Combine(Path.GetTempPath(), ".net", "TabletMonitor"), true); }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 
 var settingsPath = Path.Combine(DataFolder(), "settings.json");
+if (virtualMonitor && !Settings.Load(settingsPath).CopyMain && !VirtualDisplay.Installed()) DriverInstaller.Offer();
 
 MediaFactory.MFStartup(false).CheckError();
 var source = new CaptureSource(
@@ -84,6 +93,13 @@ var source = new CaptureSource(
         ? h =>
         {
             var s = Settings.Load(settingsPath);
+            if (s.CopyMain)
+            {
+                // the choice may have changed while the tablet was an extra monitor
+                VirtualDisplay.Disable();
+                // the main monitor is the one at the origin
+                return Monitors.List().Find(m => (m.X, m.Y) == (0, 0)) ?? throw new InvalidOperationException("The main monitor is not available");
+            }
             return VirtualDisplay.Enable(s.Width ?? h.Width, s.Height ?? h.Height, Math.Clamp(h.Fps, 1, s.Fps),
                 s is { X: { } x, Y: { } y } ? new System.Drawing.Point(x, y) : null);
         }
@@ -131,6 +147,10 @@ server.ClientConnected += _ => tray.Status($"connected {linkName}");
 server.ClientDisconnected += () => tray.Status("waiting for the tablet");
 server.StartFailed += tray.Status;
 Console.WriteLine($"Waiting for the tablet on port {server.Port} (Ctrl+C to quit)");
+// without a tablet for a minute the monitor is detached: no window stays where nobody sees it
+using var away = new Timer(_ => { if (virtualMonitor && source.MonitorName is null) VirtualDisplay.Disable(); });
+server.ClientConnected += _ => away.Change(Timeout.Infinite, Timeout.Infinite);
+server.ClientDisconnected += () => away.Change(60_000, Timeout.Infinite);
 // touch goes to the streamed monitor, wherever it is now
 using var input = new Input(() => Monitors.List().Find(m => m.Name == source.MonitorName) is { } m
     ? new System.Drawing.Rectangle(m.X, m.Y, m.Width, m.Height) : null, source.Refresh);
@@ -140,12 +160,9 @@ var run = server.RunAsync(cts.Token);
 var link = Task.CompletedTask;
 if (!args.Contains("--no-adb"))
 {
-    if (AdbManager.FindAdb() is { } exe)
+    var adbFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"TabletMonitor\adb");
+    if ((AdbManager.ExtractAdb(adbFolder, typeof(AdbManager).Assembly) ?? AdbManager.FindAdb()) is { } exe)
     {
-        // in a single file the contents live in a folder other than the program's
-        if (Path.GetDirectoryName(Environment.ProcessPath) != Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))
-            exe = AdbManager.CopyAdb(exe, Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"TabletMonitor\adb"));
         AdbManager.StartDaemon(exe);
         var addressFile = Path.Combine(DataFolder(), "wifi.txt");
         tray.Adb = a => AdbManager.Run(exe, a);
@@ -160,6 +177,9 @@ if (!args.Contains("--no-adb"))
             tray.Status(text);
         };
         adb.Switched += server.DropClient;
+        server.KeyRefused += adb.SendKeyAgain;
+        server.ClientConnected += _ => adb.Connected();
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) => { if (e.Mode == Microsoft.Win32.PowerModes.Resume) adb.WakeTablet(); };
         link = adb.RunAsync(cts.Token);
     }
     else Console.WriteLine("adb.exe not found: open the tunnel manually");
@@ -178,7 +198,9 @@ if (virtualMonitor) VirtualDisplay.Disable();
 
 void RememberPosition()
 {
-    if (virtualMonitor && VirtualDisplay.Position() is { } p) Settings.SavePosition(settingsPath, p.X, p.Y);
+    // as in the monitor check, an exception here would close the program
+    try { if (virtualMonitor && VirtualDisplay.Position() is { } p) Settings.SavePosition(settingsPath, p.X, p.Y); }
+    catch (Exception e) { Console.WriteLine($"Position not saved: {e.Message}"); }
 }
 
 static string DataFolder()
@@ -204,4 +226,9 @@ static byte[] LoadToken()
     var token = RandomNumberGenerator.GetBytes(16);
     File.WriteAllBytes(path, token);
     return token;
+}
+
+sealed class TimedLog(string path) : StreamWriter(path)
+{
+    public override void WriteLine(string? text) => base.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {text}");
 }

@@ -128,7 +128,11 @@ public sealed class Capture : IDisposable
                 return;
             }
             var iid = typeof(ID3D11Texture2D).GUID;
-            using var texture = new ID3D11Texture2D(frame.Surface.As<IDirect3DDxgiInterfaceAccess>().GetInterface(iid));
+            // everything is released by hand: the garbage collector would get here too late
+            using var surface = frame.Surface;
+            var access = surface.As<IDirect3DDxgiInterfaceAccess>();
+            using var texture = new ID3D11Texture2D(access.GetInterface(iid));
+            Marshal.ReleaseComObject(access);
             var desc = texture.Description;
             if (_latest == null || _latest.Description.Width != desc.Width || _latest.Description.Height != desc.Height)
             {
@@ -187,6 +191,9 @@ public sealed class Capture : IDisposable
         }
     }
 
+    /// <summary>The graphics driver restarted: nothing made with the old device works any more.</summary>
+    public bool DeviceLost { get { lock (_lock) return !_disposed && _device.DeviceRemovedReason.Failure; } }
+
     void Stop()
     {
         _session?.Dispose();
@@ -201,6 +208,7 @@ public sealed class Capture : IDisposable
         _arrived.Set();
         _pacer.Join(2000);
         _latest?.Dispose();
+        _winrtDevice.Dispose();
         timeEndPeriod(1);
     }
 

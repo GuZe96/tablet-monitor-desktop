@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using TabletMonitor;
 
 namespace TabletMonitor.Tests;
@@ -87,26 +89,103 @@ public sealed class SettingsFormTests : IDisposable
     [Fact]
     public void The_status_says_what_to_do()
     {
-        Assert.False(SettingsForm.Status([]).Ok);
-        Assert.Contains("Allow", SettingsForm.Status([new("abc", true, "unauthorized")]).Title);
-        Assert.Contains("Wi-Fi", SettingsForm.Status([new("1.2.3.4:5", false, "device")]).Title);
+        AdbDevice wifi = new("1.2.3.4:5", false, "device");
+        Assert.False(SettingsForm.Status([], null).Ok);
+        Assert.Contains("Allow", SettingsForm.Status([new("abc", true, "unauthorized")], null).Title);
+        Assert.Contains("Wi-Fi", SettingsForm.Status([wifi], (wifi, true)).Title);
+        Assert.Contains("missing", SettingsForm.Status([wifi], (wifi, false)).Title);
     }
+
+    [Fact]
+    public void A_copy_of_the_main_monitor_is_remembered()
+    {
+        using (var form = new SettingsForm(_path)) { form.Shows.SelectedIndex = 1; form.Apply(); }
+        Assert.True(Settings.Load(_path).CopyMain);
+        using var again = new SettingsForm(_path);
+        Assert.Equal((1, false), (again.Shows.SelectedIndex, again.Resolution.Enabled));
+    }
+}
+
+public class AutostartTests
+{
+    [Fact]
+    public void Starts_with_windows_only_when_asked()
+    {
+        const string Key = @"Software\TabletMonitorTest";
+        try
+        {
+            Assert.Null(Autostart.Get(Key));
+            Autostart.Set(true, Key);
+            Assert.Equal(Autostart.Command, Autostart.Get(Key));
+            Autostart.Set(false, Key);
+            Autostart.Set(false, Key); // nothing left to remove
+            Assert.Null(Autostart.Get(Key));
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(Key, false); }
+    }
+}
+
+public class QrCodeTests
+{
+    [Fact]
+    public void Draws_the_code_that_android_reads()
+    {
+        // this very code was read back with ZXing 3.5.0, the library of Android's own settings
+        var dark = QrCode.Encode("WIFI:T:ADB;S:tm-abcd2345;P:abcdefgh2345;;");
+        var modules = string.Concat(dark.Cast<bool>().Select(d => d ? '1' : '0'));
+        Assert.Equal("f2dd98eba02ebc3c29cf5530eb2d462e85411d15eb7b0d772432556b34fa11e5", Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(modules))));
+    }
+
+    [Fact]
+    public void Too_long_a_text_is_refused_instead_of_drawing_a_broken_code() =>
+        Assert.Throws<ArgumentException>(() => QrCode.Encode(new string('a', QrCode.MaxBytes + 1)));
+}
+
+public class TabletAppTests
+{
+    static readonly byte[] Apk = [1, 2, 3];
+    const string Sum = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+
+    [Theory]
+    [InlineData(Sum, false)]
+    [InlineData("0000000000000000000000000000000000000000000000000000000000000000", true)]
+    [InlineData("sha256sum: Permission denied", false)] // it cannot be told: no update is offered
+    public async Task Tells_whether_the_tablet_has_another_app(string sum, bool differs) =>
+        Assert.Equal(differs, await TabletApp.Differs(args => Task.FromResult((true, args.Contains("pm")
+            ? "package:/data/app/~~a==/it.tabletmonitor-b==/base.apk\r\n" : $"{sum}  /data/app/base.apk\n")), "T", Apk));
+
+    [Fact]
+    public async Task Installs_then_opens_the_app_and_leaves_no_file()
+    {
+        List<string[]> calls = [];
+        byte[]? sent = null;
+        var said = await TabletApp.Install(args =>
+        {
+            calls.Add(args);
+            if (args.Contains("install")) sent = File.ReadAllBytes(args[^1]);
+            return Task.FromResult((true, "Success"));
+        }, "T", Apk);
+        Assert.StartsWith("Done", said);
+        Assert.Equal(Apk, sent);
+        Assert.False(File.Exists(calls[0][^1]));
+        Assert.Contains("it.tabletmonitor/.MainActivity", calls[1]);
+    }
+
+    [Theory]
+    [InlineData("Failure [INSTALL_FAILED_VERSION_DOWNGRADE: x]", "newer")]
+    [InlineData("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: x]", "uninstall")]
+    [InlineData("", "in time")]
+    public void A_failed_installation_is_put_in_plain_words(string output, string word) =>
+        Assert.Contains(word, TabletApp.Explain(false, output));
 }
 
 public class CopyAdbTests
 {
     [Fact]
-    public void Copies_adb_to_a_fixed_place()
+    public void Without_adb_inside_nothing_is_written()
     {
-        var root = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            var exe = Path.Combine(root, "adb.exe");
-            File.WriteAllText(exe, "adb");
-            var copy = AdbManager.CopyAdb(exe, Path.Combine(root, "fisso"));
-            Assert.Equal(Path.Combine(root, "fisso", "adb.exe"), copy);
-            Assert.Equal("adb", File.ReadAllText(copy));
-        }
-        finally { Directory.Delete(root, true); }
+        var folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        Assert.Null(AdbManager.ExtractAdb(folder, typeof(CopyAdbTests).Assembly));
+        Assert.False(Directory.Exists(folder));
     }
 }

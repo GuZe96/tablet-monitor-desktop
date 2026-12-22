@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -19,6 +20,7 @@ public sealed class Tray : IDisposable
     {
         _thread = new Thread(() =>
         {
+            Application.EnableVisualStyles(); // without it the windows look like Windows 2000
             var menu = new ContextMenuStrip();
             _status = menu.Items.Add("Starting…");
             _status.Enabled = false;
@@ -31,6 +33,8 @@ public sealed class Tray : IDisposable
                     if (form.ShowDialog() == DialogResult.OK) applied();
             }
             menu.Items.Add("Settings", null, (_, _) => OpenSettings());
+            menu.Items.Add("Show the log", null, (_, _) =>
+                Process.Start("explorer.exe", $"/select,\"{Path.Combine(Path.GetDirectoryName(settingsPath)!, "log.txt")}\""));
             menu.Items.Add("Exit", null, (_, _) => quit());
             _icon = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Tablet Monitor", ContextMenuStrip = menu, Visible = true };
             _icon.DoubleClick += (_, _) => OpenSettings();

@@ -10,20 +10,15 @@ function Invoke-Checked([string]$exe) {
 
 $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
 if (-not $dotnet) { $dotnet = "$env:ProgramFiles\dotnet\dotnet.exe" }
-$env:JAVA_HOME = "$env:ProgramFiles\Android\Android Studio\jbr"
 
 # the running program and the adb server keep the files locked
 Get-Process TabletMonitor -ErrorAction SilentlyContinue | Stop-Process -Force
 Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir\*" } | Stop-Process -Force
 
 Invoke-Checked $dotnet publish "$root\pc\TabletMonitor" -c Release -r win-x64 --self-contained -o $dir -v q --nologo
-# with the Android sources the app is built; otherwise TabletMonitor.apk from the app release is needed
+# the app from its release, or just built in its repository next to this one (release.ps1)
 $apk = "$root\TabletMonitor.apk"
-if (Test-Path "$root\android") {
-    Push-Location "$root\android"
-    try { Invoke-Checked .\gradlew.bat assembleDebug -q } finally { Pop-Location }
-    $apk = "$root\android\app\build\outputs\apk\debug\app-debug.apk"
-}
+if (-not (Test-Path $apk)) { $apk = "$root\..\tablet-monitor-android\TabletMonitor.apk" }
 
 $adb = "$dir\adb.exe"
 if (-not (Test-Path $adb)) { throw "adb.exe not copied: install Android platform-tools and run again" }

@@ -46,7 +46,8 @@ public sealed class CaptureSource(Func<Hello, MonitorInfo> pickMonitor, Func<(in
             try
             {
                 var now = Monitors.List().Find(m => m.Name == monitor.Name);
-                if (now == null || (now.Handle, now.Width, now.Height) != (monitor.Handle, monitor.Width, monitor.Height))
+                if (now == null || (now.Handle, now.Width, now.Height) != (monitor.Handle, monitor.Width, monitor.Height)
+                    || _encoder is { Stopped: true } || _capture is { DeviceLost: true })
                     Lost?.Invoke();
             }
             // the list can fail while a monitor changes: an exception here would close the program

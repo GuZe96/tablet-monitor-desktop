@@ -7,6 +7,12 @@ public static class MsgType
     public const byte Hello = 1, Config = 2, Frame = 3, KeyframeRequest = 4, Ping = 5, Pong = 6, Bye = 7, Touch = 8;
 }
 
+/// <summary>Why the PC says Bye: one byte, which the tablet turns into words.</summary>
+public static class ByeReason
+{
+    public const byte WrongKey = 1, WrongVersion = 2, StartFailed = 3;
+}
+
 public record Message(byte Type, byte[] Payload);
 
 public record Hello(int Version, int Width, int Height, int Dpi, int Fps, byte Codecs, byte[] Token)

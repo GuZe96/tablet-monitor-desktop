@@ -15,10 +15,11 @@ public sealed class AdbManager(
     Func<string[], Task<(bool Ok, string Output)>> adb, string token, int pcPort,
     string? savedAddress, Action<string> saveAddress)
 {
-    const string Package = "it.tabletmonitor";
+    public const string Package = "it.tabletmonitor";
     const string TabletPort = "tcp:29500"; // fixed in the app
 
     string? _current;
+    volatile bool _sendAgain, _sentAgain;
     LinkState _state = LinkState.Searching;
 
     public event Action<LinkState>? StateChanged;
@@ -37,6 +38,30 @@ public sealed class AdbManager(
 
     public static AdbDevice? Select(IReadOnlyList<AdbDevice> devices) => Ranked(devices, null).FirstOrDefault();
 
+    /// <summary>The device to use and whether it has our app: a phone plugged in by chance does not hide the tablet.</summary>
+    public static async Task<(AdbDevice Device, bool HasApp)?> FindTablet(
+        Func<string[], Task<(bool Ok, string Output)>> adb, IReadOnlyList<AdbDevice> devices, string? current = null)
+    {
+        foreach (var d in Ranked(devices, current))
+            if (d.Serial == current || (await adb(["-s", d.Serial, "shell", "pm", "path", Package])).Output.Contains("package:"))
+                return (d, true);
+        return Select(devices) is { } first ? (first, false) : null;
+    }
+
+    /// <summary>
+    /// The tablet has the wrong key (app reinstalled, data cleared): it is given again. Only once until a tablet
+    /// connects, or a second device with an old key would wake the tablet up for ever.
+    /// </summary>
+    public void SendKeyAgain()
+    {
+        if (!_sentAgain) _sendAgain = _sentAgain = true;
+    }
+
+    public void Connected() => _sentAgain = false;
+
+    /// <summary>Opens the app again: while the PC slept the tablet went to sleep too, and the link may look unchanged.</summary>
+    public void WakeTablet() => _sendAgain = true;
+
     public async Task RunAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -51,16 +76,8 @@ public sealed class AdbManager(
     public async Task TickAsync()
     {
         var devices = ParseDevices((await adb(["devices", "-l"])).Output);
-        AdbDevice? pick = null;
-        foreach (var d in Ranked(devices, _current))
-        {
-            // only a device with our app: a phone plugged in by chance is left alone
-            if (d.Serial == _current || (await adb(["-s", d.Serial, "shell", "pm", "path", Package])).Output.Contains("package:"))
-            {
-                pick = d;
-                break;
-            }
-        }
+        // only a device with our app: a phone plugged in by chance is left alone
+        var pick = await FindTablet(adb, devices, _current) is (var tablet, true) ? tablet : null;
 
         if (pick == null)
         {
@@ -74,8 +91,9 @@ public sealed class AdbManager(
         bool switched = changed && _current != null;
         if (switched) await adb(["-s", _current!, "reverse", "--remove", TabletPort]);
 
-        if (changed || !(await adb(["-s", pick.Serial, "reverse", "--list"])).Output.Contains(TabletPort))
+        if (changed || _sendAgain || !(await adb(["-s", pick.Serial, "reverse", "--list"])).Output.Contains(TabletPort))
         {
+            _sendAgain = false;
             if (!(await adb(["-s", pick.Serial, "reverse", TabletPort, $"tcp:{pcPort}"])).Ok)
             {
                 _current = null;
@@ -102,12 +120,14 @@ public sealed class AdbManager(
     }
 
     /// <summary>ip:port of a Wi-Fi device; those found through mdns have the service name as serial.</summary>
-    async Task<string?> Address(string serial)
+    async Task<string?> Address(string serial) =>
+        serial.Contains(':') ? serial : await Announced(adb, serial.Split('.')[0], "connect");
+
+    /// <summary>ip:port of what a tablet announces on the network with this name; kind is "connect" or "pairing".</summary>
+    public static async Task<string?> Announced(Func<string[], Task<(bool Ok, string Output)>> adb, string name, string kind)
     {
-        if (serial.Contains(':')) return serial;
-        var name = serial.Split('.')[0];
         var match = Regex.Match((await adb(["mdns", "services"])).Output,
-            $@"{Regex.Escape(name)}\s+_adb-tls-connect\._tcp\.?\s+(\S+:\d+)");
+            $@"{Regex.Escape(name)}\s+_adb-tls-{kind}\._tcp\.?\s+(\S+:\d+)");
         return match.Success ? match.Groups[1].Value : null;
     }
 
@@ -126,20 +146,24 @@ public sealed class AdbManager(
     }.FirstOrDefault(File.Exists);
 
     /// <summary>
-    /// The single-file exe extracts adb into a folder that changes with every version, and Windows asks again
-    /// for network permission: a copy in a fixed place is used. If it is in use the previous one stays.
+    /// The single-file exe carries adb inside: it goes to a fixed place, because Windows asks for network permission
+    /// again when the path changes. If it is in use the previous one stays. Null if there is no adb inside.
     /// </summary>
-    public static string CopyAdb(string exe, string folder)
+    public static string? ExtractAdb(string folder, System.Reflection.Assembly from)
     {
-        Directory.CreateDirectory(folder);
-        foreach (var name in new[] { "adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll" })
+        foreach (var name in new[] { "adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "NOTICE.txt" })
         {
-            var from = Path.Combine(Path.GetDirectoryName(exe)!, name);
-            try { if (File.Exists(from)) File.Copy(from, Path.Combine(folder, name), true); }
+            using var inside = from.GetManifestResourceStream(name);
+            if (inside == null) return null;
+            Directory.CreateDirectory(folder);
+            try
+            {
+                using var file = File.Create(Path.Combine(folder, name));
+                inside.CopyTo(file);
+            }
             catch (IOException) { }
         }
-        var copy = Path.Combine(folder, "adb.exe");
-        return File.Exists(copy) ? copy : exe;
+        return Path.Combine(folder, "adb.exe");
     }
 
     /// <summary>Set when Windows is shutting down: starting a process then fails with error 0xC0000142.</summary>
@@ -152,7 +176,7 @@ public sealed class AdbManager(
         // without CreateNoWindow, when started in the background (no console) every adb opens a window
         var info = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         using var process = Process.Start(info)!;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(args.Contains("install") ? 120 : 10));
         try
         {
             var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
